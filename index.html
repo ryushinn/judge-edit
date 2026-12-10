@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Judge Is All You Need</title>
+<meta name="claude:search" content="Research project page for an image-editing paper. A plain white page with a teaser figure, then interactive result galleries for local edit, relighting, reposing and reframing, followed by the abstract, method figures and BibTeX.">
+<meta name="description" content="Adding control to editing models without paired data.">
+<link rel="icon" href="assets/judge-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libertinus+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: light; --ink: #1a1a1a; --soft: #5f6368; --rule: #e2e2e2; --link: #1a5fb4; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; padding: 48px max(16px, 4vw) 56px; background: #fff; color: var(--ink); font: 18px/1.5 "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; overflow-x: clip; }
+header, main { max-width: 960px; margin: 0 auto; }
+img, video { display: block; max-width: 100%; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+p, figure { margin: 0; }
+button { font: inherit; cursor: pointer; }
+h1 { font-size: clamp(32px, 5vw, 44px); line-height: 1.15; margin: 0; }
+h2 { font-size: 26px; line-height: 1.25; margin: 56px 0 12px; }
+h3 { font-size: 19px; line-height: 1.3; margin: 0; }
+header { text-align: center; }
+.sub { font-size: clamp(20px, 3vw, 26px); line-height: 1.3; color: var(--soft); margin: 8px 0 20px; }
+.who { margin: 0; }
+.names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 32px; font-size: 19px; }
+.who a { color: var(--ink); white-space: nowrap; }
+.who small { display: block; font-size: 15px; color: var(--soft); margin-top: 10px; word-spacing: .1em; }
+sup { font-size: .65em; line-height: 0; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.links > * { display: inline-block; padding: 6px 18px; border-radius: 999px; font-size: 16px; line-height: 1.4; }
+.links a { background: var(--ink); color: #fff; border: 1px solid var(--ink); }
+.links a:hover { text-decoration: none; opacity: .85; }
+.links span { color: var(--soft); border: 1px solid var(--rule); background: #fafafa; }
+.teaser { width: 100%; height: auto; margin-top: 32px; }
+.tldr { max-width: 760px; margin: 28px auto 0; text-align: left; }
+.tldr b { margin-right: .4em; }
+.task { margin-bottom: 48px; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; }
+.task > p { color: var(--soft); margin: 2px 0 12px; }
+.stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.stage img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.stage .wide img { aspect-ratio: 2; }
+figcaption { font-size: 15px; color: var(--soft); text-align: center; padding-top: 4px; }
+.say { text-align: center; min-height: 1.6em; margin-top: 4px; }
+.strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.strip button { padding: 0; border: 2px solid transparent; background: none; }
+.strip img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.strip [aria-pressed=true] { border-color: var(--link); }
+.relit { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 8px; }
+.lights { display: contents; }
+.lights > figure:nth-child(4n+1) { grid-column: 2; }
+.lights canvas { display: block; width: 100%; background: #eee; }
+.lights canvas.out { aspect-ratio: 1; }
+.lights canvas.env, .relit .envspace { aspect-ratio: 2; margin-bottom: 6px; }
+.lights canvas.env { background: #fff; }
+.relit .envspace { display: flex; align-items: flex-end; justify-content: center; font-size: 15px; color: var(--soft); }
+#lit-src { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.turn { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 14px; }
+.turn button { width: 72px; min-height: 36px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
+.turn input { flex: 1; accent-color: var(--link); }
+.off { position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+#method p { margin-bottom: 16px; }
+#abstract p + p { margin-top: 14px; }
+#method h3 { margin: 32px 0 8px; }
+.plot { margin: 20px auto 28px; }
+.plot img { width: 100%; height: auto; }
+.eq { text-align: center; font: italic 24px/1.4 "Times New Roman", serif; }
+.eq sub { font-style: normal; font-size: .6em; }
+.wrapx { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.4; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); }
+.bibhead { display: flex; justify-content: space-between; align-items: baseline; }
+.bibhead button { border: 1px solid #bbb; border-radius: 4px; background: #fff; font-size: 14px; padding: 4px 12px; }
+pre { overflow-x: auto; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; background: #f5f5f5; padding: 16px; margin: 0; }
+footer { font-size: 13px; color: var(--soft); margin-top: 32px; }
+@media (max-width: 600px) {
+  body { padding-top: 28px; }
+  .relit { grid-template-columns: 1fr 1fr; }
+  .relit > figure { display: none; }
+  .lights > figure:nth-child(4n+1) { grid-column: auto; }
+  .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  th, td { font-size: 13px; padding-right: 8px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>A Judge Is All You Need</h1>
+  <p class="sub">Adding Control to Editing Models without Paired Data</p>
+  <p class="who"><span class="names"><span><a href="https://ryushinn.github.io">Chen Liu</a><sup>1,2,*</sup></span><span><a href="https://mfischer-ucl.github.io">Michael Fischer</a><sup>1</sup></span><span><a href="https://iliyan.com">Iliyan Georgiev</a><sup>1</sup></span><span><a href="https://afruehstueck.github.io">Anna Frühstück</a><sup>1</sup></span><span><a href="https://www.homepages.ucl.ac.uk/~ucactri/">Tobias Ritschel</a><sup>2</sup></span><span><a href="https://samsartor.com">Sam Sartor</a><sup>1</sup></span></span>
+      <small><sup>1</sup>Adobe Research &emsp;&emsp;<sup>2</sup>University College London &emsp;&emsp;<sup>*</sup>Work done during an internship at Adobe Research</small></p>
+  <!-- TODO: turn these spans into links once the paper and code are public -->
+  <div class="links"><span>Paper (soon)</span><span>Code (soon)</span><a href="#bibtex">BibTeX</a></div>
+  <p class="tldr"><b>TL;DR</b> We add new control modalities to a pre-trained image-editing model without paired data. A <i>judge</i>, built on an off-the-shelf perception model, checks whether an edit meets the target condition; distribution matching with the frozen editor keeps the edit realistic.</p>
+  <img class="teaser" src="assets/paper/teaser.jpg" width="2204" height="831" alt="One input photo edited four ways: a gold sequin top, sunset lighting, a new pose and a new camera view. A region, light, pose and camera judge supervise the editing model in place of paired data.">
+</header>
+
+<main>
+<section id="results">
+  <h2>Uncurated Results</h2>
+  <div class="task" id="local-edit">
+    <div class="head"><h3>Local Edit</h3><a href="demos/local-edit/index.html" target="_blank" rel="noopener">More →</a></div>
+    <p>Edit only inside a trimap: white must change, gray may change, black must stay.</p>
+    <div data-task="edit"></div>
+  </div>
+
+  <div class="task" id="relighting">
+    <div class="head"><h3>Relighting</h3><a href="demos/relighting-video/index.html" target="_blank" rel="noopener">More →</a></div>
+    <p>Light a photo with an HDR environment map. Eight maps, each turning through 360°.</p>
+    <div class="relit">
+      <figure><div class="envspace">Target lighting &rarr;</div><img id="lit-src" alt="Input photo"><figcaption>Input</figcaption></figure>
+      <div class="lights" id="lights"></div>
+    </div>
+    <div class="turn"><button type="button" id="lit-play">Pause</button><label for="lit-yaw">Rotate light</label><input type="range" id="lit-yaw" min="0" max="350" step="10" value="0"></div>
+    <div class="strip" id="lit-strip"></div>
+    <video class="off" id="v-ours" src="demos/relighting-video/ours/cols/ours/pexels-718-082c7730.mp4" muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+    <video class="off" id="v-env" src="demos/relighting-video/ours/cols/lighting.mp4" muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+  </div>
+
+  <div class="task" id="reposing">
+    <div class="head"><h3>Reposing</h3><a href="demos/reposing/index.html" target="_blank" rel="noopener">More →</a></div>
+    <p>Move a person to a target pose, keeping identity, clothing and surroundings.</p>
+    <div data-task="pose"></div>
+  </div>
+
+  <div class="task" id="reframing">
+    <div class="head"><h3>Reframing</h3><a href="demos/reframing/index.html" target="_blank" rel="noopener">More →</a></div>
+    <p>See the scene from a target camera (green) relative to the source camera (blue).</p>
+    <div data-task="view"></div>
+  </div>
+</section>
+
+<section id="abstract"><h2>Abstract</h2><p>Modern image-editing models produce high-quality results from source images and text prompts, but text alone provides limited control over properties like lighting or pose. Adding such controls typically means training on paired source and edited images, which may not exist or may require expensive, task-specific pipelines.</p><p>We propose a general framework for adding new control modalities to pre-trained image editing models without paired data. Our key insight is to replace supervision from ground-truth edits with two complementary objectives: a judge that measures whether a generated edit satisfies the target condition, and a distribution-matching regularizer that preserves the pre-trained model's realism. We build our judges on off-the-shelf models (e.g., a pose estimator) and use their predictions to provide differentiable feedback for fine-tuning the editing model.</p><p>We demonstrate this framework across four distinct control modalities: mask-localized editing, lighting, human pose, and camera viewpoint. On in-the-wild images, our method outperforms task-specific models trained with paired data; applied zero-shot, it performs on par on specialized datasets. A user study confirms that our edits are on par with or preferred over those of task-specific and general-purpose editing baselines.</p></section>
+
+<section id="method">
+  <h2>Method</h2>
+  <p>We fine-tune a pre-trained text-prompted editing model so that its edit of a source image follows both a text prompt and a new target condition. A diffusion or flow-matching loss would need ground-truth edits, so we use neither. Two losses take their place:</p>
+  <p class="eq" aria-label="Loss equals lambda J times the judge loss plus the distribution matching loss">ℒ = λ<sub>J</sub> ℒ<sub>J</sub> + ℒ<sub>DMD</sub></p>
+  <p><b>Judge loss.</b> A frozen perception network predicts the condition from the edited image, and the judge compares that prediction with the target. Optimized alone, it invites reward hacking: unnatural patterns that the network maps to the target condition.</p>
+  <p><b>Distribution matching.</b> A KL divergence keeps the model close to the frozen pre-trained editor, so edits stay realistic and follow the prompt. That editor cannot interpret the condition, so control is left to the judge.</p>
+  <figure class="plot" style="max-width:620px"><img loading="lazy" src="assets/paper/pipeline.svg" width="945" height="577" alt="Training overview: the source image, text and condition enter the edit model, the only trainable part. The edited image receives an edit prior loss and a judge loss."><figcaption>Training, shown for Reposing. The editing model is the only trainable component. Dashed arrows: the prompt and the condition may be derived from the source image.</figcaption></figure>
+  <figure class="plot" style="max-width:460px"><img loading="lazy" src="assets/paper/joint.jpg" width="1052" height="1271" alt="A joint distribution over an edit axis and a control axis. Paired samples are scattered over the joint plane; our supervision lies on each axis separately."><figcaption>Previous methods supervise the joint distribution with paired samples (squares), which are expensive to collect. We supervise each axis separately (circles).</figcaption></figure>
+  <h3>Off-the-shelf judges</h3>
+  <p>We develop no new judges. Each task trains a separate LoRA on FLUX.2 Klein with an off-the-shelf judge.</p>
+  <div class="wrapx"><table>
+    <thead><tr><th>Task</th><th>Target condition</th><th>Sampled from</th><th>Judge</th></tr></thead>
+    <tbody><tr><td>Local Edit</td><td>Trimap</td><td>Segmentation of the source</td><td>DINOv3</td></tr><tr><td>Relighting</td><td>HDR environment map</td><td>Dataset of real environment maps</td><td>UniLight</td></tr><tr><td>Reposing</td><td>18 OpenPose keypoints</td><td>SMPL fit to the source, perturbed and projected</td><td>ViTPose</td></tr><tr><td>Reframing</td><td>Relative camera pose</td><td>Camera orbit around the main object</td><td>Reloc3r</td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="bibtex">
+  <div class="bibhead"><h2>BibTeX</h2><button type="button" id="copybib">Copy</button></div>
+  <!-- TODO: update venue / arXiv id -->
+  <pre><code id="bib">@article{liu2026judge,
+  title   = {A Judge Is All You Need: Adding Control to Editing Models without Paired Data},
+  author  = {Liu, Chen and Fischer, Michael and Georgiev, Iliyan and Fr{\"u}hst{\"u}ck, Anna and Ritschel, Tobias and Sartor, Sam},
+  year    = {2026}
+}</code></pre>
+</section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const url = p => (window.IMG && window.IMG[p]) || p;
+
+/* still-image galleries */
+const TASKS = {
+  edit: { dir: "edit", cond: "Trimap", say: t => `“${t}”`, items: [
+    [0, "Make it appear to be crafted from smooth, polished red ceramic."],
+    [22, "Covered in a thick layer of sticky, dripping honeycomb that clings to every curve and edge."],
+    [2, "Add a flock of three white seagulls flying in formation."],
+    [4, "Covered in a thick layer of white, fluffy snow, heaped up over the skin and fingers."],
+    [12, "Cover it with thick white foam bubbles."],
+    [18, "Add a single fluffy white cloud."],
+    [8, "A sunlit tropical beach with golden sand and gentle turquoise waves lapping at the shore."],
+    [16, "Add a glowing crescent moon"] ] },
+  pose: { dir: "pose", cond: "Target pose", items: [[28], [8], [6], [22], [4], [18], [12], [0]] },
+  view: { dir: "view", cond: "Target camera", wide: true, say: t => t, items: [
+    [7, "Camera orbits 27° left and 7° up, 13% farther away"],
+    [27, "Camera orbits 27° right and 7° down, 13% farther away"],
+    [10, "Camera orbits 27° right and 7° up, 13% farther away"],
+    [28, "Camera orbits 15° left and 11° up, 5% farther away"],
+    [5, "Camera orbits 15° left and 11° up, 5% farther away"],
+    [16, "Camera orbits 15° right and 11° down, 5% farther away"],
+    [0, "Camera orbits 15° left and 11° up, 5% farther away"],
+    [1, "Camera orbits 15° right and 11° down, 5% farther away"] ] },
+};
+document.querySelectorAll("[data-task]").forEach(host => {
+  const T = TASKS[host.dataset.task], at = (i, k) => url(`assets/hl/${T.dir}/${i}_${k}.jpg`);
+  const fig = (k, cap, cls = "") => `<figure class="${cls}"><img data-k="${k}" alt="${cap}"><figcaption>${cap}</figcaption></figure>`;
+  host.innerHTML = `<div class="stage">${fig("src", "Input")}${fig("cond", T.cond, T.wide ? "wide" : "")}${fig("ours", "Ours")}</div>
+    ${T.say ? '<p class="say" aria-live="polite"></p>' : ""}
+    <div class="strip">${T.items.map(([i], n) => `<button type="button" data-n="${n}" aria-label="Example ${n + 1}"><img loading="lazy" src="${at(i, "ours")}" alt=""></button>`).join("")}</div>`;
+  const show = n => {
+    const [i, t] = T.items[n];
+    host.querySelectorAll("[data-k]").forEach(m => { m.src = at(i, m.dataset.k); });
+    if (T.say) host.querySelector(".say").textContent = T.say(t);
+    host.querySelectorAll("[data-n]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.n === n)));
+  };
+  host.querySelector(".strip").addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(+b.dataset.n); });
+  show(0);
+});
+
+/* relighting: each video stacks the 8 lightings vertically; one canvas per lighting */
+const LIGHTS = ["Clear sun", "Partly cloudy", "Sunset", "Red dusk", "Street lamp, night", "Even indoor", "Ceiling + window", "Studio key"];
+const PHOTOS = ["pexels-718-082c7730", "pexels-2929885-4f6fb23a", "pexels-3325996-78cc9f9b", "pexels-1456735-9995f09b",
+  "pexels-209728-4ec3091d", "pexels-3422963-16cd465a", "pexels-604681-0a52a1e1", "pexels-3773572-14b7e090"];
+const RES = "demos/relighting-video/ours/cols/ours/", SRC = "demos/relighting-video/ours/src/";
+const ours = $("v-ours"), env = $("v-env"), yaw = $("lit-yaw"), playBtn = $("lit-play");
+for (const v of [ours, env]) { v.defaultPlaybackRate = .6; v.playbackRate = .6; }
+$("lights").innerHTML = LIGHTS.map(l => `<figure><canvas class="env" width="432" height="216" role="img" aria-label="Target lighting: ${l}"></canvas><canvas class="out" width="432" height="432" role="img" aria-label="Our relighting: ${l}"></canvas><figcaption>${l}</figcaption></figure>`).join("");
+const ctxs = [...document.querySelectorAll("#lights canvas.out")].map(c => c.getContext("2d"));
+const ectxs = [...document.querySelectorAll("#lights canvas.env")].map(c => c.getContext("2d"));
+let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, seen = false, raf = 0;
+function paint() {
+  const w = ours.videoWidth, ew = env.videoWidth;
+  ctxs.forEach((g, r) => {
+    if (w && ours.readyState > 1) g.drawImage(ours, 0, r * w, w, w, 0, 0, 432, 432);
+    if (ew && env.readyState > 1) ectxs[r].drawImage(env, 0, r * ew / 2, ew, ew / 2, 0, 0, 432, 216);
+  });
+}
+function tick() {
+  if (Math.abs(env.currentTime - ours.currentTime) > .1) env.currentTime = ours.currentTime;
+  paint();
+  yaw.value = Math.round(ours.currentTime / (ours.duration || 3) * 36) % 36 * 10;
+  raf = playing && seen ? requestAnimationFrame(tick) : 0;
+}
+function run() {
+  playBtn.textContent = playing ? "Pause" : "Play";
+  for (const v of [ours, env]) playing && seen ? v.play().catch(() => {}) : v.pause();
+  if (playing && seen && !raf) raf = requestAnimationFrame(tick);
+}
+for (const v of [ours, env]) { v.addEventListener("loadeddata", paint); v.addEventListener("seeked", paint); }
+playBtn.addEventListener("click", () => { playing = !playing; run(); });
+yaw.addEventListener("input", () => {
+  playing = false; run();
+  const t = (+yaw.value / 360) * (ours.duration || 3) + .02;
+  ours.currentTime = t; env.currentTime = t;
+});
+function photo(n) {
+  $("lit-src").src = url(`${SRC}${PHOTOS[n]}.jpg`);
+  if (!ours.src.endsWith(`${PHOTOS[n]}.mp4`)) { const t = ours.currentTime; ours.src = `${RES}${PHOTOS[n]}.mp4`; ours.currentTime = t; run(); }
+  document.querySelectorAll("#lit-strip button").forEach((b, k) => b.setAttribute("aria-pressed", String(k === n)));
+}
+$("lit-strip").innerHTML = PHOTOS.map((p, n) => `<button type="button" aria-label="Photo ${n + 1}"><img loading="lazy" src="${url(`${SRC}${p}.jpg`)}" alt=""></button>`).join("");
+[...$("lit-strip").children].forEach((b, n) => b.addEventListener("click", () => photo(n)));
+photo(0);
+const watch = new IntersectionObserver(es => { seen = es[0].isIntersecting; run(); });
+watch.observe($("lights").parentElement);
+
+$("copybib").addEventListener("click", e => {
+  navigator.clipboard.writeText($("bib").textContent).then(() => { e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy"; }, 1500); });
+});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Relighting Video Demo</title>
+<link rel="icon" href="../../assets/judge-icon.svg" type="image/svg+xml">
+</head><body>
+<style>
+/* Layout: test-set tabs, image picker, column toggles, sticky transport bar, then the stage: one column per
+   method (rows = the 8 envmaps). Each column is its own video; all visible columns play together, the first is the clock. */
+:root {
+  --bg: #e9ebee; --panel: #f7f8f9; --line: #cdd2d9; --fg: #1b1e24; --muted: #5d6470; --accent: #0b6e6e; --stage: #0e0f12; --on-stage: #f2f3f5;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #141619; --panel: #1c1f24; --line: #2f333b; --fg: #e6e8ec; --muted: #9aa1ad; --accent: #4cc7c0; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #141619; --panel: #1c1f24; --line: #2f333b; --fg: #e6e8ec; --muted: #9aa1ad; --accent: #4cc7c0; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--display); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 14px; min-width: 0; }
+h1 { margin: 0; font-size: 26px; font-stretch: 85%; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; max-width: 92ch; padding-left: 1.1em; display: grid; gap: 3px; }
+.lede code { font-family: var(--mono); font-size: 12px; }
+.lede b { color: var(--fg); font-weight: 600; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; padding: 6px 14px 8px; }
+.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.picker { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.pk { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 5px; padding: 5px 8px; font-family: var(--mono); font-size: 11.5px; }
+.pk[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.thumb { padding: 3px; display: grid; gap: 3px; justify-items: center; }
+.thumb img { width: 64px; height: 64px; object-fit: cover; border-radius: 3px; display: block; background: #000; }
+.colpick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.colpick .hint { font-size: 13px; color: var(--muted); margin-right: 2px; }
+.colpick .pk { font-family: var(--display); font-size: 12.5px; }
+.colpick .pk[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; position: sticky; top: env(safe-area-inset-top, 0px);
+  background: var(--bg); padding-block: 8px; z-index: 2; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 10px; font-size: 13px; }
+.name { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.yaw { font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 9ch; }
+label { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+select { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 4px 6px; }
+/* Column widths in units: lighting = 2, every other column = 1; a unit never drops below 64px, so on a phone the
+   stage scrolls sideways inside its own box, not the page. */
+.vid-wrap { background: var(--stage); border-radius: 6px; overflow-x: auto; position: relative; }
+.gate { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: 3; border: 0; border-radius: 999px;
+  background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; padding: 12px 22px; box-shadow: 0 4px 18px rgba(0, 0, 0, .5); }
+.col .err { color: #ff8a80; font-size: 11px; padding: 4px 6px; }
+#play { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; min-width: 7ch; }
+.stage { display: grid; min-width: calc(var(--units, 7) * 64px); }
+.col { min-width: 0; }
+.col[hidden] { display: none; }
+.col h2 { margin: 0; height: 34px; padding: 6px 6px 0; font-size: 12.5px; font-weight: 500; color: var(--on-stage); line-height: 1.2;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.col.ours h2 { color: #6fe0d8; }
+.col video, .col img { display: block; width: 100%; max-width: 100%; height: auto; }
+.col video { aspect-ratio: 192 / 1536; }
+.col.lighting video { aspect-ratio: 384 / 1536; }
+.col img { aspect-ratio: 1; object-fit: cover; }
+.lit { position: relative; }
+.lit span { position: absolute; left: 4px; font: 10.5px var(--mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; padding-top: 2px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; max-width: 92ch; }
+</style>
+
+<main>
+  <h1>Relighting Video Demo</h1>
+  <ul class="lede">
+    <li>Each video turns the target envmap through 360&deg; in 10&deg; steps; each row is one of <b>8 target lightings</b>.</li>
+    <li>Every method gets the same envmap and the same seed for every frame, so frames differ only in the lighting.</li>
+    <li><b>OLAT GT</b> (OLATverse tab) is the light-stage capture under the same lighting.</li>
+  </ul>
+  <div class="tabs" role="tablist" aria-label="Test set" id="tabs"></div>
+  <div class="picker" id="picker" role="group" aria-label="Image"></div>
+  <div class="colpick" id="colpick" role="group" aria-label="Columns to show"><span class="hint">Columns</span></div>
+  <div class="bar">
+    <button class="btn" id="prevObj" aria-label="Previous image">&larr;</button>
+    <button class="btn" id="nextObj" aria-label="Next image">&rarr;</button>
+    <span class="name" id="name"></span>
+    <button class="btn" id="play">Pause</button>
+    <button class="btn" id="stepB" aria-label="Back 10 degrees">&minus;10&deg;</button>
+    <button class="btn" id="stepF" aria-label="Forward 10 degrees">+10&deg;</button>
+    <span class="yaw" id="yaw">yaw 0&deg;</span>
+    <label for="rate">Speed <select id="rate"><option value="0.25">0.25&times;</option><option value="0.5">0.5&times;</option><option value="1" selected>1&times;</option></select></label>
+  </div>
+  <div class="vid-wrap"><button class="gate" id="gate" type="button" hidden>&#9654; Play the videos</button><div class="stage" id="stage"></div></div>
+  <p class="note">Keys: &larr; &rarr; step 10&deg;, space plays or pauses. Rows, top to bottom: Clear sun (<code>greenwich_park</code>), Partly cloudy (<code>DaySkyHDRI031B</code>), Sunset (<code>sunset_f2dfa96a</code>), Red dusk (<code>redsky_eeb9093a</code>), Street lamp, night (<code>NightEnvironmentHDRI005</code>), Even indoor (<code>living-room_c8ac51a6</code>), Ceiling + window (<code>hospital_room_2</code>), Studio key (<code>studio_small_05</code>).</p>
+</main>
+
+<script>
+const D = {"envs":["Clear sun","Partly cloudy","Sunset","Red dusk","Street lamp, night","Even indoor","Ceiling + window","Studio key"],"hdris":["greenwich_park","DaySkyHDRI031B","sunset_f2dfa96a","redsky_eeb9093a","NightEnvironmentHDRI005","living-room_c8ac51a6","hospital_room_2","studio_small_05"],"sets":{"ours":{"label":"Our 1K test set","objects":["pexels-1456735-9995f09b","pexels-1543924-c1412359","pexels-1659294-36984438","pexels-209728-4ec3091d","pexels-237842-34b95511","pexels-3488390-ba8b0d3e","pexels-3526629-c94a74f6","pexels-3642482-c38e1c41","pexels-364652-30827df7","pexels-3773570-e27006a0","pexels-3773572-14b7e090","pexels-3773575-6e1ea899","pexels-3810546-9a85dd12","pexels-50709-a1452684","pexels-604681-0a52a1e1","pexels-631911-88851553","pexels-64287-a272c134","pexels-718-082c7730","pexels-771026-208ccac9","pexels-921259-e4f0d6ce","pexels-974382-c733236f","pexels-2929885-4f6fb23a","pexels-3325996-78cc9f9b","pexels-3422963-16cd465a","pexels-2280545-4dec4149"],"short":["1456735","1543924","1659294","209728","237842","3488390","3526629","3642482","364652","3773570","3773572","3773575","3810546","50709","604681","631911","64287","718","771026","921259","974382","2929885","3325996","3422963","2280545"],"columns":[{"key":"ours","label":"Ours"},{"key":"dr","label":"DiffusionRenderer"},{"key":"ng","label":"Neural Gaffer"},{"key":"rf","label":"RelightFormer"},{"key":"flux_text","label":"FLUX.2 Klein, text"},{"key":"flux_ref","label":"FLUX.2 Klein, text + envmap"},{"key":"qwen_text","label":"Qwen-Image-2.1, text"},{"key":"qwen_ref","label":"Qwen-Image-2.1, text + envmap"}]},"olat":{"label":"OLATverse","objects":["data-042325-C271","data-042725-C452","data-042725-C488","data-042325-C288","data-040325-C091","data-040325-C085","data-042125-C203","data-042125-C194","data-040625-C461","data-042525-C411","data-042725-C472","data-040325-C115","data-040425-C232","data-040425-C283","data-040425-C298","data-040625-C491","data-040725-C733","data-042125-C117","data-040325-C028","data-040325-C049","data-040325-C014","data-040625-C398","data-042125-C111","data-040425-C216","data-040725-C574"],"short":["C271","C452","C488","C288","C091","C085","C203","C194","C461","C411","C472","C115","C232","C283","C298","C491","C733","C117","C028","C049","C014","C398","C111","C216","C574"],"columns":[{"key":"gt","label":"OLAT GT"},{"key":"ours","label":"Ours"},{"key":"dr","label":"DiffusionRenderer"},{"key":"ng","label":"Neural Gaffer"},{"key":"rf","label":"RelightFormer"},{"key":"flux_text","label":"FLUX.2 Klein, text"},{"key":"flux_ref","label":"FLUX.2 Klein, text + envmap"},{"key":"qwen_text","label":"Qwen-Image-2.1, text"},{"key":"qwen_ref","label":"Qwen-Image-2.1, text + envmap"}]}}};
+const $ = (id) => document.getElementById(id);
+const FPS = 12, N = 36;
+let set = "ours", cur = 0, COLS = [], f = 0, playing = true, acc = 0, last = null;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let hidden = new Set(); try { hidden = new Set(JSON.parse(store.get("rvd-hidden") || "[]")); } catch {}
+
+const S = () => D.sets[set];
+const colId = (c) => `${set}:${c.key}`;
+const visible = (c) => !hidden.has(colId(c));
+const videos = () => COLS.filter((c) => c.video && visible(c)).map((c) => c.video);
+// Every visible column plays natively, muted and looped; the first visible one is the clock. A column more than a
+// frame and a half off the clock is pulled back to it; paused, every column is seeked to the same yaw.
+const rate = () => +$("rate").value;
+const frameOf = (v) => Math.floor(v.currentTime * FPS + 1e-3) % N;
+function updYaw() { $("yaw").textContent = `yaw ${f * 10}°`; }
+function seek(v) { if (v.readyState >= 1) v.currentTime = (f + 0.5) / FPS; }
+function seekAll() { videos().forEach(seek); updYaw(); }
+function start(v) {
+  v.playbackRate = rate();
+  const p = v.play();
+  if (p) p.then(() => { $("gate").hidden = true; }).catch((e) => {
+    // Autoplay refused (power saving, site settings): wait for one click instead of showing a still frame.
+    if (e.name === "NotAllowedError") { setPlaying(false); $("gate").hidden = false; }
+  });
+}
+function setSrc(v, url) { v.src = url; v.load(); if (playing) start(v); }
+function setPlaying(p) {
+  playing = p; $("play").textContent = p ? "Pause" : "Play";
+  const vs = videos(), m = vs[0];
+  if (p) vs.forEach((v) => { if (m && v !== m && v.readyState >= 1 && m.readyState >= 1) v.currentTime = m.currentTime; start(v); });
+  else { vs.forEach((v) => v.pause()); seekAll(); }
+}
+function sync() {
+  if (!playing) return;
+  const vs = videos(), m = vs[0];
+  if (!m || m.readyState < 2) return;
+  if (m.paused) start(m);
+  const L = N / FPS;
+  for (const v of vs.slice(1)) {
+    if (v.readyState < 2) continue;
+    if (v.paused) start(v);
+    if (v.playbackRate !== rate()) v.playbackRate = rate();
+    let d = Math.abs(v.currentTime - m.currentTime); d = Math.min(d, L - d);
+    if (d > 1.5 / FPS) v.currentTime = m.currentTime;
+  }
+}
+function tick() {
+  requestAnimationFrame(tick);
+  if (!playing) return;
+  const m = videos()[0];
+  if (m && m.readyState >= 1) { f = frameOf(m); updYaw(); }
+}
+setInterval(sync, 300);
+
+function layout() {
+  const shown = COLS.filter(visible);
+  COLS.forEach((c) => { c.el.hidden = !visible(c); });
+  $("stage").style.gridTemplateColumns = shown.map((c) => (c.key === "lighting" ? "2fr" : "1fr")).join(" ") || "1fr";
+  $("stage").style.setProperty("--units", shown.reduce((s, c) => s + (c.key === "lighting" ? 2 : 1), 0) || 1);
+  [...$("colpick").querySelectorAll("button")].forEach((b, i) => b.setAttribute("aria-pressed", String(visible(COLS[i]))));
+  COLS.forEach((c) => { if (c.video && !visible(c)) c.video.pause(); });
+  setPlaying(playing);
+}
+function toggleCol(c) {
+  const id = colId(c);
+  if (hidden.has(id)) hidden.delete(id); else hidden.add(id);
+  store.set("rvd-hidden", JSON.stringify([...hidden]));
+  layout();
+}
+
+function build() {
+  $("stage").replaceChildren(); [...$("colpick").querySelectorAll("button")].forEach((b) => b.remove());
+  COLS = [{ key: "src", label: "Source" }, { key: "lighting", label: "Target lighting" }, ...S().columns.map((c) => ({ ...c, method: true }))];
+  for (const c of COLS) {
+    const el = document.createElement("div");
+    el.className = `col ${c.key}`;
+    const h = document.createElement("h2"); h.textContent = c.label; h.title = c.label; el.append(h);
+    if (c.key === "src") {
+      c.imgs = D.envs.map(() => { const im = document.createElement("img"); im.alt = ""; el.append(im); return im; });
+      c.imgs[0].alt = "Source image";
+    } else {
+      const v = document.createElement("video");
+      v.muted = true; v.defaultMuted = true; v.playsInline = true; v.loop = true; v.preload = "auto"; v.disablePictureInPicture = true;
+      v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("loop", "");
+      v.setAttribute("aria-label", `${c.label}, ${D.envs.length} envmaps`);
+      v.addEventListener("loadedmetadata", () => { if (!playing) seek(v); });
+      v.addEventListener("loadeddata", () => { el.querySelector(".err")?.remove(); });
+      v.addEventListener("error", () => {
+        if (el.querySelector(".err")) return;
+        const m = document.createElement("p"); m.className = "err"; m.textContent = "Video failed to load"; h.after(m);
+      });
+      c.video = v;
+      if (c.key === "lighting") {
+        const w = document.createElement("div"); w.className = "lit"; w.append(v);
+        D.envs.forEach((e, r) => { const s = document.createElement("span"); s.textContent = e; s.style.top = `${r * 100 / D.envs.length}%`; w.append(s); });
+        el.append(w);
+        setSrc(v, `${set}/cols/lighting.mp4`);
+      } else el.append(v);
+    }
+    c.el = el; $("stage").append(el);
+    const b = document.createElement("button");
+    b.className = "pk"; b.type = "button"; b.textContent = c.label; b.onclick = () => toggleCol(c);
+    $("colpick").append(b);
+  }
+}
+
+function picker() {
+  const p = $("picker"); p.replaceChildren();
+  S().objects.forEach((o, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "pk thumb"; b.title = o; b.onclick = () => show(i);
+    const im = document.createElement("img"); im.src = `${set}/src/${o}.jpg`; im.alt = ""; im.loading = "lazy";
+    const s = document.createElement("span"); s.textContent = S().short[i];
+    b.append(im, s); p.append(b);
+  });
+}
+
+function show(i) {
+  const objs = S().objects;
+  cur = (i + objs.length) % objs.length;
+  const o = objs[cur];
+  $("name").textContent = o;
+  [...$("picker").children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === cur)));
+  $("picker").children[cur].scrollIntoView({ block: "nearest", inline: "nearest" });
+  COLS[0].imgs.forEach((im) => { im.src = `${set}/src/${o}.jpg`; });
+  COLS.filter((c) => c.method).forEach((c) => { setSrc(c.video, `${set}/cols/${c.key}/${o}.mp4`); });
+  store.set(`rvd-obj-${set}`, o);
+}
+
+function openSet(k) {
+  set = D.sets[k] ? k : "ours";
+  [...$("tabs").children].forEach((b) => b.setAttribute("aria-selected", String(b.dataset.set === set)));
+  if (location.hash !== `#${set}`) history.replaceState(null, "", `#${set}`);
+  picker(); build();
+  const saved = store.get(`rvd-obj-${set}`), k2 = saved ? S().objects.indexOf(saved) : -1;
+  show(k2 >= 0 ? k2 : 0); layout();
+}
+function step(d) { setPlaying(false); f = (f + d + N) % N; seekAll(); }
+
+for (const [k, s] of Object.entries(D.sets)) {
+  const b = document.createElement("button"); b.type = "button"; b.role = "tab"; b.dataset.set = k; b.textContent = s.label;
+  b.onclick = () => openSet(k); $("tabs").append(b);
+}
+$("prevObj").onclick = () => show(cur - 1);
+$("nextObj").onclick = () => show(cur + 1);
+$("play").onclick = () => setPlaying(!playing);
+$("stepB").onclick = () => step(-1);
+$("stepF").onclick = () => step(1);
+$("rate").onchange = (e) => { store.set("rvd-rate", e.target.value); videos().forEach((v) => { v.playbackRate = rate(); }); };
+$("gate").onclick = () => { $("gate").hidden = true; setPlaying(true); };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
+  else if (e.key === " ") { e.preventDefault(); $("play").click(); }
+});
+window.addEventListener("hashchange", () => openSet(location.hash.slice(1)));
+const r = store.get("rvd-rate"); if (r) $("rate").value = r;
+openSet(location.hash.slice(1) || "ours");
+requestAnimationFrame(tick);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libertinus+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style id="main-theme">
+/* Same look as the main page: white, Libertinus Sans, one blue accent, light only. */
+:root, :root:not([data-theme="light"]), :root[data-theme="dark"] {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #ffffff; --fg: #1a1a1a; --muted: #5f6368; --line: #e2e2e2;
+  --ours: #1a5fb4; --on-ours: #ffffff; --accent: #1a5fb4;
+  --stage: #ffffff; --on-stage: #1a1a1a;
+  --sans: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+  --display: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+}
+html body { background: #fff; color: #1a1a1a; font-family: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; font-size: 17px; }
+h1 { font-weight: 700; }
+a { color: #1a5fb4; text-decoration: none; } a:hover { text-decoration: underline; }
+.col.ours h2 { color: #1a5fb4; font-weight: 700; }
+#a-load { background: #1a1a1a; font-family: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; }
+</style>
+<style>
+#to-top { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 15; min-height: 44px; padding: 0 18px; border: 1px solid #bbb; border-radius: 999px; background: #fff; color: #1a1a1a; font: 16px "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; cursor: pointer; }
+#to-top:hover { background: #f5f5f5; }
+#to-top[hidden] { display: none; }
+#a-load { right: auto !important; left: 16px; }
+</style>
+<button type="button" id="to-top" hidden>↑ Back to top</button>
+<script>{
+  const b = document.getElementById("to-top"), upd = () => { b.hidden = scrollY < 400; };
+  addEventListener("scroll", upd, { passive: true }); upd();
+  b.addEventListener("click", () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+}</script>
+</body></html>

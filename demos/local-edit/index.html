@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Local Edit Demo</title>
+<link rel="icon" href="../../assets/judge-icon.svg" type="image/svg+xml">
+</head><body>
+<style>
+/* A stack of case cards: an Input row (source, trimap) and a Results row (every method). */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --fg: #17202a; --muted: #5b6875; --line: #d7dee5; --ours: #0b6e6e;
+  --scrim: rgba(12, 16, 20, .9); --on-scrim: #ffffff; --nav: rgba(255, 255, 255, .12); --nav-hover: rgba(255, 255, 255, .24); --cols: 5;
+  --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171c; --panel: #1b2229; --fg: #e8edf2; --muted: #9aa7b4; --line: #2e3842; --ours: #4cc7c0; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12171c; --panel: #1b2229; --fg: #e8edf2; --muted: #9aa7b4; --line: #2e3842; --ours: #4cc7c0; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 72ch; margin: 0 0 18px; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); display: flex; flex-wrap: wrap;
+  gap: 8px 18px; align-items: center; padding-block: 8px; color: var(--muted); border-bottom: 1px solid var(--line); }
+#filter { display: contents; }
+#filter[hidden] { display: none; }
+select { font: inherit; color: var(--fg); background-color: var(--panel); border: 1px solid var(--line);
+  padding: 4px 30px 4px 8px; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+select:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.case { padding-block: 14px; border-bottom: 1px solid var(--line); }
+.case h2 { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--muted); margin: 0 0 4px; overflow-wrap: anywhere; }
+.instr { font-size: 15px; font-weight: 600; line-height: 1.35; margin: 0 0 6px; }
+.row { --tw: clamp(130px, calc((min(100vw, 1280px) - 32px - 40px) / 6), 200px);
+  display: flex; flex-wrap: wrap; gap: 8px; }
+.row + .row { margin-top: 6px; }
+.row > figure { flex: 0 0 var(--tw); }
+.row-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin: 8px 0 3px; text-transform: uppercase; letter-spacing: .04em; }
+kbd { font-family: var(--mono); font-size: 11px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 12px; line-height: 1.3; margin-top: 3px; }
+figcaption b { font-weight: 600; display: block; }
+figcaption span { font-family: var(--mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tile { position: relative; display: block; width: 100%; max-width: 100%; aspect-ratio: 1; padding: 0; border: 0; cursor: zoom-in;
+  background-color: var(--line); background-repeat: no-repeat; background-size: calc(var(--cols) * 100%) 200%; }
+figure.ours .tile { outline: 2px solid var(--fg); outline-offset: 1px; }
+.tile:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+/* Multiplying by the trimap dims keep (black) most and may-change (gray) half; opacity keeps leaks there visible. */
+.ov { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--cols) * 100%) 200%; mix-blend-mode: multiply; opacity: .72; pointer-events: none; }
+.ov[hidden] { display: none; }
+#zoom { position: fixed; inset: 0; z-index: 20; background: var(--scrim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: var(--on-scrim); cursor: zoom-out; padding: 16px; }
+#zoom { --zh: min(86vw, 76vh); }
+#zoom .tile { width: var(--zh); cursor: zoom-out; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.tabs button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; padding: 6px 14px 8px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ours); border-bottom-color: var(--ours); }
+.tabs button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.empty { color: var(--muted); padding-block: 24px; }
+.lede p { margin: 0 0 4px; }
+.lede ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; font-size: 14px; }
+.lede b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--fg); }
+#zoom:focus { outline: none; }
+/* The enlarged image sits in a fixed frame centred on screen and the caption hangs below it, so stepping never
+   moves the image: neither a caption of another length nor an envmap's 2:1 shape shifts it. */
+#zoom figure { position: relative; width: 100%; height: var(--zh); margin: 0 0 4.5em; display: grid; place-items: center; }
+#zoom figcaption { position: absolute; top: calc(100% + 8px); left: 0; right: 0; max-width: min(86vw, 80ch); margin: 0 auto;
+  text-align: center; font-size: 14px; }
+#zoom figcaption span { color: var(--on-scrim); opacity: .8; font-size: 12px; }
+#zoom figcaption small { display: block; font-size: 12px; opacity: .7; margin-top: 2px; }
+.nav { position: fixed; top: 50%; translate: 0 -50%; width: 44px; height: 72px; border: 0; border-radius: 4px; padding: 0;
+  background: var(--nav); color: var(--on-scrim); font: 400 34px/1 var(--sans); cursor: pointer; }
+.nav:hover { background: var(--nav-hover); }
+.nav:disabled { opacity: .25; cursor: default; }
+.nav:focus-visible { outline: 2px solid var(--on-scrim); outline-offset: 2px; }
+.nav.prev { left: max(8px, env(safe-area-inset-left, 0px)); }
+.nav.next { right: max(8px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 600px) { .nav { width: 32px; height: 56px; font-size: 28px; } }
+@media (max-width: 760px) { h1 { font-size: 23px; } }
+</style>
+<style>
+/* Supplemental-review layer: prominent toggles and hints, labelled overlays. */
+:root { --on-ours: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --on-ours: #0b1a1a; } }
+:root[data-theme="dark"] { --on-ours: #0b1a1a; }
+figure.ours .tile { outline: 3px solid var(--ours); outline-offset: 1px; }
+figure.ours figcaption b { color: var(--ours); }
+/* The click-to-enlarge hint in the sticky bar. */
+.hint-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--ours); color: var(--on-ours);
+  font-weight: 600; font-size: 13.5px; border-radius: 999px; padding: 4px 12px; }
+.hint-chip kbd { background: transparent; color: inherit; border-color: currentColor; }
+
+/* A checkbox toggle shown as a pill button. */
+.bar label.pill { border: 1.5px solid var(--ours); color: var(--fg); border-radius: 999px; padding: 3px 12px; font-weight: 600; cursor: pointer;
+  background: var(--panel); user-select: none; }
+.bar label.pill:has(input:checked) { background: var(--ours); color: var(--on-ours); }
+.bar label.pill input { accent-color: var(--ours); }
+.bar label.pill kbd { margin-left: 2px; }
+
+/* The Auto / On / Off overlay control. */
+.mode { display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--ours); border-radius: 999px; padding: 3px 10px 3px 12px;
+  background: var(--panel); color: var(--fg); font-weight: 600; position: relative; overflow: hidden; }
+.mode .seg { display: inline-flex; border-radius: 999px; background: var(--bg); padding: 2px; }
+.mode button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; color: var(--muted); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.mode button[aria-checked="true"] { background: var(--ours); color: var(--on-ours); }
+.mode button:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.mode .state { font: 600 11px var(--mono); color: var(--muted); min-width: 7.5ch; }
+.mode .prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--ours); transform-origin: left; transform: scaleX(0); }
+.mode.auto .prog.run { animation: prog var(--period) linear forwards; }
+@keyframes prog { to { transform: scaleX(1); } }
+
+/* What an overlay is, written on the frame it covers. */
+.tile > .ovtag { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 10px 4px 3px; pointer-events: none;
+  font: 600 10.5px/1.2 var(--mono); letter-spacing: .03em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; text-shadow: 0 0 3px #000, 0 0 2px #000;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .55)); }
+.tile:not(:has(> .ov:not([hidden]))) > .ovtag { display: none; }
+#zoom .tile > .ovtag { font-size: 15px; padding: 18px 8px 8px; }
+
+/* Camera legend (Reframing). */
+.leg { position: absolute; left: 4px; top: 4px; z-index: 2; display: grid; gap: 1px; pointer-events: none; text-align: left;
+  font: 600 10px/1.25 var(--sans); color: #17202a; background: rgba(255, 255, 255, .82); border-radius: 3px; padding: 2px 5px; }
+.leg i { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); }
+.row .leg.est { display: none; }
+#zoom .leg { font-size: 15px; padding: 4px 9px; }
+#zoom .leg i { width: 18px; height: 4px; }
+.camz { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%);
+  transform: scale(1.7); transform-origin: 50% 47%; }
+.tile:has(> .camz) { overflow: hidden; }
+</style>
+<style>
+/* Full width: each row is a grid as wide as the window with one column per result (--n: the most tiles in a row);
+   a 2:1 tile spans two columns where the row has room for it. */
+.wrap { max-width: none; }
+.row { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 8px; }
+.row > figure { flex: none; }
+.row:not(.squeeze) > figure.wide { grid-column: span 2; }
+@media (max-width: 760px) { .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+<div class="wrap">
+  <h1>Local Edit Demo</h1>
+  <div class="tabs" role="tablist" aria-label="Test set"><button type="button" role="tab" data-set="ours" aria-selected="false">Our 1K test set</button><button type="button" role="tab" data-set="op180" aria-selected="false">OP-180</button><button type="button" role="tab" data-set="realedit" aria-selected="false">RealEdit-100</button></div>
+  <div class="lede" id="intro"></div>
+  <div class="bar">
+    <label><input type="checkbox" id="overlay" aria-keyshortcuts="O"> Dim outside the trimap on every result <kbd>O</kbd></label>
+    <span id="filter"><label for="category">Edit type</label>
+    <select id="category"></select></span>
+    <label for="order" hidden>Order</label>
+    <select id="order" hidden>
+      <option value="drawn">Random draw</option>
+      <option value="ours">Ours lowest mean F1</option>
+      <option value="gap">Ours furthest behind Overpainting</option>
+      <option value="ds">Ours furthest from the human edit</option>
+    </select>
+    <span id="count"></span>
+    <span class="hint-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg> Click any image to enlarge it, then <kbd>←</kbd> <kbd>→</kbd> to compare methods</span>
+  </div>
+  <div id="cases"></div>
+</div>
+<div id="zoom" role="dialog" aria-modal="true" aria-label="Enlarged image" tabindex="-1" hidden><button class="nav prev" type="button" aria-label="Previous image">‹</button><figure><div class="tile"></div><figcaption></figcaption></figure><button class="nav next" type="button" aria-label="Next image">›</button></div>
+<script>
+window.ENH_CFG = {
+  overlay: { id: "overlay", name: "Trimap overlay", text: "trimap overlay", period: 2500, key: "O" } };
+// Supplemental-review layer. Needs window.ENH_CFG = { overlay?: { id, name, text, period, key }, pills?: [checkbox ids] }
+// set before this script runs.
+const ENH = (() => {
+  const C = window.ENH_CFG;
+  const tag = C.overlay ? `<span class="ovtag">${C.overlay.text}</span>` : "";
+
+  // The Auto / On / Off overlay control (the page's checkbox stays the state holder).
+  let ctl = null;
+  function overlayCtl(o) {
+    const box = document.getElementById(o.id), lbl = box.closest("label");
+    const el = document.createElement("div");
+    el.className = "mode"; el.style.setProperty("--period", `${o.period}ms`);
+    el.innerHTML = `<span>${o.name}</span><span class="seg" role="radiogroup" aria-label="${o.name}">`
+      + ["auto", "on", "off"].map(m => `<button type="button" role="radio" data-m="${m}">${{ auto: "Auto", on: "On", off: "Off" }[m]}</button>`).join("")
+      + `</span><span class="state" aria-live="off"></span><kbd>${o.key}</kbd><i class="prog"></i>`;
+    lbl.replaceWith(el); lbl.hidden = true; el.append(lbl);
+    const prog = el.querySelector(".prog"), state = el.querySelector(".state");
+    let timer = null;
+    function flip(on) {
+      if (box.checked !== on) { box.checked = on; box.dispatchEvent(new Event("change")); }
+      state.textContent = on ? "overlay" : "result";
+      prog.classList.remove("run"); void prog.offsetWidth; prog.classList.add("run");
+    }
+    function set(m) {
+      clearInterval(timer);
+      el.classList.toggle("auto", m === "auto");
+      el.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.m === m)));
+      if (m === "auto") { flip(false); timer = setInterval(() => flip(!box.checked), o.period); } else flip(m === "on");
+    }
+    el.addEventListener("click", e => { const b = e.target.closest("button"); if (b) set(b.dataset.m); });
+    set("auto");
+    return { key: () => set(box.checked ? "off" : "on") };
+  }
+
+  function init() {
+    for (const id of C.pills || []) document.getElementById(id).closest("label").classList.add("pill");
+    if (C.overlay) ctl = overlayCtl(C.overlay);
+  }
+  return { init, tag, key: () => ctl && ctl.key() };
+})();
+</script>
+<script>
+const SETS = {"ours": {"label": "Our 1K test set", "dir": "sheets", "cols": 5, "panels": [{"kind": "source", "label": "Source", "key": "", "ours": false}, {"kind": "method", "label": "Ours", "key": "ours", "ours": true}, {"kind": "method", "label": "Overpainting", "key": "overpainting", "ours": false}, {"kind": "method", "label": "BrushNetX", "key": "brushnetx", "ours": false}, {"kind": "method", "label": "SDEdit", "key": "sdedit", "ours": false}, {"kind": "map", "label": "Trimap", "key": "", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text", "key": "flux_text", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text + trimap", "key": "flux_ref", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text", "key": "qwen_text", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text + trimap", "key": "qwen_ref", "ours": false}], "cases": [{"i": 0, "sheet": 0, "instruction": "Make it appear to be crafted from smooth, polished red ceramic.", "category": "appearance_alter", "meta": "appearance_alter \u00b7 full \u00b7 target caption: The sun ray appears as a smooth, polished red ceramic, with intricate details and a glossy finish.", "scores": {"ours": [0.993, -0.738], "overpainting": [0.997, -0.86], "brushnetx": [0.994, -0.238], "sdedit": [0.994, -0.903], "flux_text": [0.231, 0.813], "flux_ref": [0.227, 0.936], "qwen_text": [0.313, 1.027], "qwen_ref": [0.221, 0.657]}}, {"i": 1, "sheet": 1, "instruction": "A flock of white seagulls flying in a scattered formation.", "category": "add", "meta": "add \u00b7 piece_some \u00b7 target caption: A flock of white seagulls flying in a scattered formation against a flat, overcast sky.", "scores": {"ours": [0.999, 1.602], "overpainting": [0.99, 1.424], "brushnetx": [0.995, -0.532], "sdedit": [0.997, 1.315], "flux_text": [0.012, 1.642], "flux_ref": [0.522, 1.529], "qwen_text": [0.797, 1.567], "qwen_ref": [0.618, 1.402]}}, {"i": 2, "sheet": 2, "instruction": "Add a flock of three white seagulls flying in formation.", "category": "add", "meta": "add \u00b7 piece_some \u00b7 target caption: Three white seagulls fly in formation against the sunset sky, with the sun and scattered clouds visible above them.", "scores": {"ours": [1.0, 1.139], "overpainting": [1.0, 0.283], "brushnetx": [0.998, 0.073], "sdedit": [0.997, 0.896], "flux_text": [0.992, 0.967], "flux_ref": [0.995, 1.783], "qwen_text": [0.996, 1.631], "qwen_ref": [0.996, 1.466]}}, {"i": 3, "sheet": 3, "instruction": "A sun-drenched field of tall golden grasses swaying in a gentle breeze under a clear blue sky", "category": "background_change", "meta": "background_change \u00b7 some \u00b7 target caption: A sun-drenched field of tall golden grasses swaying in a gentle breeze under a clear blue sky.", "scores": {"ours": [0.999, 1.246], "overpainting": [0.994, 0.823], "brushnetx": [0.984, -0.049], "sdedit": [0.991, 0.005], "flux_text": [0.025, -0.571], "flux_ref": [0.981, 0.468], "qwen_text": [0.0, -0.312], "qwen_ref": [0.742, 0.627]}}, {"i": 4, "sheet": 4, "instruction": "Covered in a thick layer of white, fluffy snow, heaped up over the skin and fingers.", "category": "coating", "meta": "coating \u00b7 full \u00b7 target caption: The hand and wrist are covered in a thick layer of white, fluffy snow, heaped up over the skin and fingers.", "scores": {"ours": [0.964, 1.492], "overpainting": [0.991, 0.144], "brushnetx": [0.995, 0.807], "sdedit": [0.996, -0.339], "flux_text": [0.38, 0.888], "flux_ref": [0.34, 1.209], "qwen_text": [0.929, 1.315], "qwen_ref": [0.978, 0.965]}}, {"i": 5, "sheet": 5, "instruction": "Cover it with a thick layer of wet, dark mud.", "category": "coating", "meta": "coating \u00b7 halo \u00b7 target caption: The left hand is encased in thick, dark, wet mud, obscuring the glove and revealing only the dirty, textured knuckles and back of the hand.", "scores": {"ours": [0.933, 1.179], "overpainting": [0.996, 0.014], "brushnetx": [1.0, 0.766], "sdedit": [0.999, -0.574], "flux_text": [0.748, 0.765], "flux_ref": [0.748, 0.693], "qwen_text": [0.463, 1.263], "qwen_ref": [0.951, 0.25]}}, {"i": 6, "sheet": 6, "instruction": "A long, thick red velvet rope held up by gold stanchions", "category": "replace", "meta": "replace \u00b7 halo \u00b7 target caption: A long, thick red velvet rope held up by gold stanchions replaces the metal railing.", "scores": {"ours": [0.923, 0.07], "overpainting": [0.993, -0.321], "brushnetx": [0.996, 0.073], "sdedit": [0.989, 0.037], "flux_text": [0.483, 1.075], "flux_ref": [0.487, 0.746], "qwen_text": [0.845, 1.175], "qwen_ref": [0.851, 1.428]}}, {"i": 7, "sheet": 7, "instruction": "Brushed aluminum finish", "category": "appearance_alter", "meta": "appearance_alter \u00b7 full \u00b7 target caption: The dashboard air vent has a brushed aluminum finish.", "scores": {"ours": [0.944, 0.236], "overpainting": [0.976, 0.144], "brushnetx": [0.948, 0.117], "sdedit": [0.993, 0.12], "flux_text": [0.482, 0.26], "flux_ref": [0.497, 0.068], "qwen_text": [0.483, 0.724], "qwen_ref": [0.483, 0.428]}}, {"i": 8, "sheet": 8, "instruction": "A sunlit tropical beach with golden sand and gentle turquoise waves lapping at the shore.", "category": "background_change", "meta": "background_change \u00b7 some \u00b7 target caption: A sunlit tropical beach with golden sand and gentle turquoise waves lapping at the shore.", "scores": {"ours": [0.999, 1.893], "overpainting": [0.999, 1.219], "brushnetx": [0.999, 0.38], "sdedit": [0.999, -0.099], "flux_text": [0.0, 1.743], "flux_ref": [0.0, 1.739], "qwen_text": [0.0, 2.083], "qwen_ref": [0.988, 1.824]}}, {"i": 9, "sheet": 9, "instruction": "Add a bright red stop sign", "category": "add", "meta": "add \u00b7 some \u00b7 target caption: A bright red stop sign is added to the background, positioned above the runners and the blue car.", "scores": {"ours": [1.0, 2.192], "overpainting": [1.0, 1.106], "brushnetx": [0.988, -0.778], "sdedit": [0.994, -0.357], "flux_text": [0.996, 1.729], "flux_ref": [1.0, 1.884], "qwen_text": [0.925, 1.867], "qwen_ref": [1.0, 1.934]}}, {"i": 10, "sheet": 10, "instruction": "Remove the wooden tool.", "category": "remove", "meta": "remove \u00b7 halo \u00b7 target caption: A blurred workshop scene with tools and materials.", "scores": {"ours": [0.998, -0.033], "overpainting": [0.996, -0.424], "brushnetx": [1.0, -0.738], "sdedit": [0.998, -0.394], "flux_text": [0.829, 0.036], "flux_ref": [0.819, 0.432], "qwen_text": [0.828, 0.69], "qwen_ref": [0.857, 1.031]}}, {"i": 11, "sheet": 11, "instruction": "A vintage rotary telephone with a glossy red finish and a coiled handset cord.", "category": "replace", "meta": "replace \u00b7 halo \u00b7 target caption: A glossy red vintage rotary telephone with a coiled handset cord replaces the dolphin painting.", "scores": {"ours": [0.812, 0.983], "overpainting": [0.778, 0.657], "brushnetx": [0.996, -0.21], "sdedit": [0.987, 0.646], "flux_text": [0.575, 0.453], "flux_ref": [0.639, 1.018], "qwen_text": [0.491, 0.968], "qwen_ref": [1.0, -0.312]}}, {"i": 12, "sheet": 12, "instruction": "Cover it with thick white foam bubbles.", "category": "coating", "meta": "coating \u00b7 halo \u00b7 target caption: Thick white foam bubbles cover the section of the background wall behind the mechanic and the motorcycle.", "scores": {"ours": [0.999, 0.806], "overpainting": [0.964, 0.962], "brushnetx": [0.997, -0.364], "sdedit": [0.992, -0.213], "flux_text": [0.579, 1.406], "flux_ref": [0.89, 0.856], "qwen_text": [0.457, 1.062], "qwen_ref": [0.999, 1.448]}}, {"i": 13, "sheet": 13, "instruction": "Remove the tree.", "category": "remove", "meta": "remove \u00b7 halo \u00b7 target caption: Rocks and moss-covered slopes.", "scores": {"ours": [1.0, 0.646], "overpainting": [0.996, 0.838], "brushnetx": [0.999, 0.859], "sdedit": [0.998, 0.724], "flux_text": [0.479, 0.313], "flux_ref": [0.487, 0.419], "qwen_text": [0.461, 1.227], "qwen_ref": [0.981, 0.757]}}, {"i": 14, "sheet": 14, "instruction": "Replace it with a giant, vibrant red hibiscus flower in full bloom.", "category": "replace", "meta": "replace \u00b7 halo \u00b7 target caption: A giant, vibrant red hibiscus flower in full bloom replaces the section of the palm tree's fronds.", "scores": {"ours": [0.785, 1.541], "overpainting": [0.954, 1.131], "brushnetx": [1.0, -0.201], "sdedit": [0.976, 1.747], "flux_text": [0.435, 1.495], "flux_ref": [0.462, 1.618], "qwen_text": [0.479, 1.315], "qwen_ref": [0.92, 1.433]}}, {"i": 15, "sheet": 15, "instruction": "Replace it with a misty mountain lake scene at sunrise, featuring calm water reflecting the soft pink and orange sky, with distant peaks fading into the fog.", "category": "background_change", "meta": "background_change \u00b7 some \u00b7 target caption: A misty mountain lake at sunrise, with calm water reflecting soft pink and orange hues, distant peaks fading into the fog.", "scores": {"ours": [0.998, 0.705], "overpainting": [0.994, 1.584], "brushnetx": [0.998, -0.13], "sdedit": [0.998, 0.146], "flux_text": [0.925, 1.935], "flux_ref": [0.951, 2.062], "qwen_text": [0.969, 1.602], "qwen_ref": [0.969, 1.77]}}, {"i": 16, "sheet": 16, "instruction": "Add a glowing crescent moon", "category": "add", "meta": "add \u00b7 piece_some \u00b7 target caption: A glowing crescent moon shines brightly in the starry night sky above the rocky outcrop and stone building.", "scores": {"ours": [1.0, 0.598], "overpainting": [1.0, 1.121], "brushnetx": [1.0, -1.066], "sdedit": [0.997, 1.212], "flux_text": [1.0, 0.884], "flux_ref": [1.0, 1.721], "qwen_text": [0.952, 1.593], "qwen_ref": [1.0, 2.006]}}, {"i": 17, "sheet": 17, "instruction": "Remove the sandbag.", "category": "remove", "meta": "remove \u00b7 full \u00b7 target caption: Grassy field stretches beyond the shelter.", "scores": {"ours": [0.972, -1.09], "overpainting": [0.498, -1.038], "brushnetx": [0.989, -0.868], "sdedit": [0.983, -1.087], "flux_text": [0.509, -1.013], "flux_ref": [0.51, -0.977], "qwen_text": [0.499, -0.88], "qwen_ref": [0.515, -0.99]}}, {"i": 18, "sheet": 18, "instruction": "Add a single fluffy white cloud.", "category": "add", "meta": "add \u00b7 some \u00b7 target caption: A fluffy white cloud floats above the person's head against the green background.", "scores": {"ours": [1.0, 1.116], "overpainting": [1.0, 1.083], "brushnetx": [1.0, -0.993], "sdedit": [0.999, -0.768], "flux_text": [1.0, 0.348], "flux_ref": [0.915, -0.31], "qwen_text": [0.968, 0.875], "qwen_ref": [1.0, 1.11]}}, {"i": 19, "sheet": 19, "instruction": "Covered in a thick layer of gray volcanic ash", "category": "coating", "meta": "coating \u00b7 halo \u00b7 target caption: The left side is blanketed by a thick layer of gray volcanic ash, obscuring the glass building and canopy.", "scores": {"ours": [0.996, 0.598], "overpainting": [0.989, 0.43], "brushnetx": [1.0, -0.468], "sdedit": [0.998, 0.083], "flux_text": [0.248, -0.172], "flux_ref": [0.711, 0.211], "qwen_text": [0.18, -0.286], "qwen_ref": [0.244, -0.181]}}, {"i": 20, "sheet": 20, "instruction": "Add a small ceramic honey jar", "category": "add", "meta": "add \u00b7 some \u00b7 target caption: A small ceramic honey jar sits on the dark, textured wooden table surface.", "scores": {"ours": [0.999, 1.7], "overpainting": [1.0, 0.916], "brushnetx": [0.991, -0.884], "sdedit": [0.996, -0.751], "flux_text": [0.317, -1.263], "flux_ref": [0.942, -0.872], "qwen_text": [0.523, -0.774], "qwen_ref": [0.875, 1.007]}}, {"i": 21, "sheet": 21, "instruction": "Add a vintage red gas pump.", "category": "add", "meta": "add \u00b7 piece_some \u00b7 target caption: A vintage red gas pump stands between the two parked blue cars, casting shadows on the concrete floor.", "scores": {"ours": [0.998, 1.68], "overpainting": [0.998, 1.295], "brushnetx": [1.0, -0.088], "sdedit": [1.0, -0.148], "flux_text": [0.984, 1.604], "flux_ref": [0.986, 1.9], "qwen_text": [0.937, 1.892], "qwen_ref": [0.947, 1.801]}}, {"i": 22, "sheet": 22, "instruction": "Covered in a thick layer of sticky, dripping honeycomb that clings to every curve and edge.", "category": "coating", "meta": "coating \u00b7 halo \u00b7 target caption: The airplane is covered in a thick layer of sticky, dripping honeycomb that clings to every curve and edge.", "scores": {"ours": [0.988, -0.591], "overpainting": [0.952, -0.234], "brushnetx": [0.999, -0.698], "sdedit": [0.998, -0.904], "flux_text": [0.848, -0.128], "flux_ref": [0.921, -0.347], "qwen_text": [0.352, -1.44], "qwen_ref": [0.979, -0.733]}}, {"i": 23, "sheet": 23, "instruction": "Remove the note card.", "category": "remove", "meta": "remove \u00b7 full \u00b7 target caption: Wooden desk surface with scattered coffee stains.", "scores": {"ours": [0.998, 2.59], "overpainting": [0.997, 2.614], "brushnetx": [0.998, 1.686], "sdedit": [0.999, 0.85], "flux_text": [0.997, 2.558], "flux_ref": [0.977, 0.328], "qwen_text": [0.998, 2.591], "qwen_ref": [0.998, 2.637]}}, {"i": 24, "sheet": 24, "instruction": "A large, ornate stone fountain with intricate carvings and a central spout.", "category": "replace", "meta": "replace \u00b7 halo \u00b7 target caption: A large, ornate stone fountain with intricate carvings and a central spout rises from the water, replacing the rocky outcrop where the person stands.", "scores": {"ours": [0.955, 1.157], "overpainting": [0.897, 0.769], "brushnetx": [0.998, 0.773], "sdedit": [0.999, -0.386], "flux_text": [0.46, 2.04], "flux_ref": [0.469, 1.347], "qwen_text": [0.664, 0.258], "qwen_ref": [0.798, 0.389]}}, {"i": 25, "sheet": 25, "instruction": "A delicate silver butterfly with iridescent wings resting gently against the skin", "category": "replace", "meta": "replace \u00b7 halo \u00b7 target caption: A delicate silver butterfly with iridescent wings rests gently on the woman's hand.", "scores": {"ours": [0.997, 0.995], "overpainting": [0.923, 1.222], "brushnetx": [0.997, -0.407], "sdedit": [1.0, -0.603], "flux_text": [0.498, 0.661], "flux_ref": [0.491, 0.749], "qwen_text": [0.492, 1.221], "qwen_ref": [0.786, 1.079]}}, {"i": 26, "sheet": 26, "instruction": "Make it out of polished chrome.", "category": "appearance_alter", "meta": "appearance_alter \u00b7 halo \u00b7 target caption: The soldier's uniform and rifle are now made of shiny, reflective polished chrome.", "scores": {"ours": [0.995, 0.66], "overpainting": [0.98, 0.083], "brushnetx": [0.999, -0.526], "sdedit": [0.999, -0.838], "flux_text": [0.429, 0.489], "flux_ref": [0.783, 0.133], "qwen_text": [0.419, 1.469], "qwen_ref": [0.985, 0.641]}}, {"i": 27, "sheet": 27, "instruction": "Replace it with a bustling city street at night, filled with neon lights and tall buildings.", "category": "background_change", "meta": "background_change \u00b7 some \u00b7 target caption: A vibrant cityscape at night, illuminated by neon lights and towering skyscrapers.", "scores": {"ours": [0.999, 1.739], "overpainting": [0.998, 2.229], "brushnetx": [0.998, 1.568], "sdedit": [0.997, -0.353], "flux_text": [0.913, 2.26], "flux_ref": [0.896, 2.4], "qwen_text": [0.001, 2.291], "qwen_ref": [0.919, 2.308]}}, {"i": 28, "sheet": 28, "instruction": "Covered in thick, wet green moss", "category": "coating", "meta": "coating \u00b7 full \u00b7 target caption: The black plastic ring is covered in thick, wet green moss.", "scores": {"ours": [0.637, 0.212], "overpainting": [0.856, -0.294], "brushnetx": [0.952, -0.413], "sdedit": [0.987, -0.87], "flux_text": [0.461, -0.262], "flux_ref": [0.652, -0.001], "qwen_text": [0.489, 0.275], "qwen_ref": [0.814, -0.166]}}, {"i": 29, "sheet": 29, "instruction": "Cover it with a thick layer of fluffy white snow.", "category": "coating", "meta": "coating \u00b7 full \u00b7 target caption: A thick layer of fluffy white snow covers the strip of green grass, extending across the entire width of the photo, including the ground level near the wall's foundation and the archway.", "scores": {"ours": [0.96, 1.182], "overpainting": [0.882, 1.688], "brushnetx": [0.962, -0.285], "sdedit": [0.997, 1.389], "flux_text": [0.361, 2.068], "flux_ref": [0.282, 1.941], "qwen_text": [0.267, 2.048], "qwen_ref": [0.963, 0.96]}}], "categories": ["add", "remove", "replace", "appearance_alter", "coating", "background_change"], "intro": "<p>30 random cases from our 1K test set. The trimap marks where the edit goes: white must change, gray may change, black must stay.</p><ul><li><b>F1</b> \u2191 how well the result follows the trimap, white changed and black kept (0 to 1)</li><li><b>Rew</b> \u2191 EditReward: how well the result follows the instruction and how good it looks</li></ul>"}, "op180": {"label": "OP-180", "dir": "op180_6col", "cols": 6, "panels": [{"kind": "source", "label": "Source", "key": "", "ours": false}, {"kind": "method", "label": "Ours", "key": "ours", "ours": true}, {"kind": "method", "label": "Overpainting", "key": "overpainting", "ours": false}, {"kind": "method", "label": "BrushNetX", "key": "brushnetx", "ours": false}, {"kind": "method", "label": "SDEdit", "key": "sdedit", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text", "key": "flux_text", "ours": false}, {"kind": "map", "label": "Mask", "key": "", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text + mask", "key": "flux_ref", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text", "key": "qwen_text", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text + mask", "key": "qwen_ref", "ours": false}], "cases": [{"i": 0, "sheet": 0, "instruction": "intricate red and gold fabric padding", "category": "", "meta": "OP-027", "scores": {"ours": [0.996, 1.35], "overpainting": [0.961, 0.099], "brushnetx": [0.999, -0.475], "sdedit": [0.997, 1.578], "flux_text": [0.276, 1.21], "flux_ref": [0.258, 1.355], "qwen_text": [0.283, 0.502], "qwen_ref": [0.768, 0.834]}}, {"i": 1, "sheet": 1, "instruction": "the emu is bald except for just a couple of feathers", "category": "", "meta": "OP-118", "scores": {"ours": [0.996, 0.744], "overpainting": [0.995, -0.077], "brushnetx": [0.997, -0.224], "sdedit": [0.999, 0.062], "flux_text": [0.993, 0.237], "flux_ref": [0.994, -0.084], "qwen_text": [0.764, -0.07], "qwen_ref": [0.794, -0.617]}}, {"i": 2, "sheet": 2, "instruction": "Patches of moss and vines add realistic detail", "category": "", "meta": "OP-020", "scores": {"ours": [0.935, 1.327], "overpainting": [0.673, 1.479], "brushnetx": [0.91, 0.006], "sdedit": [0.975, 0.27], "flux_text": [0.045, 1.362], "flux_ref": [0.038, 0.965], "qwen_text": [0.211, 1.961], "qwen_ref": [0.81, 1.911]}}, {"i": 3, "sheet": 3, "instruction": "wrapped in a net of black twine", "category": "", "meta": "OP-003", "scores": {"ours": [0.771, 1.347], "overpainting": [0.975, 0.194], "brushnetx": [0.991, -0.715], "sdedit": [0.998, -0.707], "flux_text": [0.94, 1.451], "flux_ref": [0.949, 1.539], "qwen_text": [0.968, 1.115], "qwen_ref": [0.954, 1.364]}}, {"i": 4, "sheet": 4, "instruction": "glowing red and yellow, with flashes and sparkles", "category": "", "meta": "OP-167", "scores": {"ours": [0.998, 0.385], "overpainting": [1.0, 0.812], "brushnetx": [0.997, -0.508], "sdedit": [0.999, -0.879], "flux_text": [0.099, 1.083], "flux_ref": [0.555, 0.942], "qwen_text": [0.617, 0.889], "qwen_ref": [0.996, 0.364]}}, {"i": 5, "sheet": 5, "instruction": "made of polished gold metal", "category": "", "meta": "OP-082", "scores": {"ours": [0.996, 1.308], "overpainting": [0.993, 1.565], "brushnetx": [0.996, 0.021], "sdedit": [1.0, 0.57], "flux_text": [0.993, 1.394], "flux_ref": [0.994, 1.776], "qwen_text": [0.993, 1.863], "qwen_ref": [0.993, 1.645]}}, {"i": 6, "sheet": 6, "instruction": "swimming pool", "category": "", "meta": "OP-103", "scores": {"ours": [1.0, 1.019], "overpainting": [1.0, 0.17], "brushnetx": [1.0, -0.213], "sdedit": [1.0, 0.394], "flux_text": [0.996, 1.378], "flux_ref": [0.632, 0.55], "qwen_text": [0.331, -0.147], "qwen_ref": [0.779, 0.816]}}, {"i": 7, "sheet": 7, "instruction": "extend the lake, bright blue water reflecting the sky", "category": "", "meta": "OP-160", "scores": {"ours": [0.982, 0.999], "overpainting": [0.988, 0.933], "brushnetx": [0.98, 0.697], "sdedit": [0.988, 1.109], "flux_text": [0.157, 0.856], "flux_ref": [0.064, 0.73], "qwen_text": [0.286, 1.257], "qwen_ref": [0.607, 0.964]}}, {"i": 8, "sheet": 8, "instruction": "grow green moss with small blue flowers", "category": "", "meta": "OP-046", "scores": {"ours": [0.972, 0.887], "overpainting": [0.971, 0.754], "brushnetx": [0.982, -0.571], "sdedit": [0.983, -1.119], "flux_text": [0.471, 0.512], "flux_ref": [0.595, 1.2], "qwen_text": [0.334, 1.502], "qwen_ref": [0.961, 0.837]}}, {"i": 9, "sheet": 9, "instruction": "brick wall", "category": "", "meta": "OP-102", "scores": {"ours": [0.999, 1.554], "overpainting": [0.999, 1.947], "brushnetx": [0.913, -0.327], "sdedit": [0.926, 1.921], "flux_text": [0.651, 0.999], "flux_ref": [0.958, 0.586], "qwen_text": [0.629, 1.648], "qwen_ref": [0.885, 1.779]}}, {"i": 10, "sheet": 10, "instruction": "repair the paint", "category": "", "meta": "OP-171", "scores": {"ours": [0.976, 0.319], "overpainting": [0.936, 0.278], "brushnetx": [0.976, -0.216], "sdedit": [0.995, 0.306], "flux_text": [0.032, 0.609], "flux_ref": [0.154, 0.595], "qwen_text": [0.497, 0.151], "qwen_ref": [0.972, 0.029]}}, {"i": 11, "sheet": 11, "instruction": "strips of red fabric", "category": "", "meta": "OP-089", "scores": {"ours": [0.836, 0.107], "overpainting": [0.818, 0.099], "brushnetx": [0.793, -0.703], "sdedit": [0.967, 0.477], "flux_text": [0.498, 0.392], "flux_ref": [0.498, 0.19], "qwen_text": [0.492, 0.606], "qwen_ref": [0.968, 0.448]}}, {"i": 12, "sheet": 12, "instruction": "a bright yellow scarf", "category": "", "meta": "OP-152", "scores": {"ours": [0.979, 2.314], "overpainting": [0.766, 2.289], "brushnetx": [0.766, -0.294], "sdedit": [0.981, 2.328], "flux_text": [0.687, 2.155], "flux_ref": [0.852, 2.431], "qwen_text": [0.66, 2.4], "qwen_ref": [0.981, 2.301]}}, {"i": 13, "sheet": 13, "instruction": "growing leafy green ferns", "category": "", "meta": "OP-045", "scores": {"ours": [0.939, 0.755], "overpainting": [0.923, 0.6], "brushnetx": [0.961, -0.768], "sdedit": [0.954, -0.277], "flux_text": [0.365, 0.915], "flux_ref": [0.376, 1.055], "qwen_text": [0.403, 0.862], "qwen_ref": [0.991, 1.113]}}, {"i": 14, "sheet": 14, "instruction": "shiny blue tile mosaic", "category": "", "meta": "OP-070", "scores": {"ours": [0.886, 0.576], "overpainting": [1.0, 0.35], "brushnetx": [0.983, -0.905], "sdedit": [0.973, 0.155], "flux_text": [0.01, 0.087], "flux_ref": [0.125, 1.596], "qwen_text": [0.334, 1.55], "qwen_ref": [1.0, 0.635]}}, {"i": 15, "sheet": 15, "instruction": "layer of colorful flowers", "category": "", "meta": "OP-073", "scores": {"ours": [0.968, 0.991], "overpainting": [0.977, 1.48], "brushnetx": [0.985, -0.908], "sdedit": [0.99, -0.534], "flux_text": [0.245, 1.47], "flux_ref": [0.179, 1.941], "qwen_text": [0.455, 1.21], "qwen_ref": [0.986, 1.239]}}, {"i": 16, "sheet": 16, "instruction": "skyscraper in the background", "category": "", "meta": "OP-156", "scores": {"ours": [0.872, 1.829], "overpainting": [0.709, 0.207], "brushnetx": [0.877, -0.272], "sdedit": [0.965, -0.073], "flux_text": [0.506, 1.333], "flux_ref": [0.541, 1.302], "qwen_text": [0.017, 1.587], "qwen_ref": [0.83, 1.765]}}, {"i": 17, "sheet": 17, "instruction": "The man is wearing a leather coat", "category": "", "meta": "OP-019", "scores": {"ours": [0.991, 1.652], "overpainting": [0.932, 1.767], "brushnetx": [0.996, 1.272], "sdedit": [0.997, 0.396], "flux_text": [0.915, 1.432], "flux_ref": [0.934, 1.701], "qwen_text": [0.924, 2.014], "qwen_ref": [0.942, 2.03]}}, {"i": 18, "sheet": 18, "instruction": "blue filling", "category": "", "meta": "OP-087", "scores": {"ours": [0.957, 0.683], "overpainting": [0.839, 1.977], "brushnetx": [0.976, -0.062], "sdedit": [0.981, 1.601], "flux_text": [0.451, 1.355], "flux_ref": [0.497, 0.089], "qwen_text": [0.489, 0.688], "qwen_ref": [0.766, 1.726]}}, {"i": 19, "sheet": 19, "instruction": "covered in short purple fur", "category": "", "meta": "OP-077", "scores": {"ours": [0.746, 1.19], "overpainting": [0.981, -0.033], "brushnetx": [0.839, -1.317], "sdedit": [0.944, -0.293], "flux_text": [0.417, 1.218], "flux_ref": [0.421, 1.297], "qwen_text": [0.414, 1.521], "qwen_ref": [0.418, 1.45]}}, {"i": 20, "sheet": 20, "instruction": "Piles of snow", "category": "", "meta": "OP-017", "scores": {"ours": [0.985, 1.525], "overpainting": [0.959, 1.774], "brushnetx": [1.0, 0.06], "sdedit": [0.999, 0.918], "flux_text": [0.031, 0.546], "flux_ref": [1.0, 1.171], "qwen_text": [0.046, 0.48], "qwen_ref": [1.0, 1.52]}}, {"i": 21, "sheet": 21, "instruction": "faint cloud of steam", "category": "", "meta": "OP-065", "scores": {"ours": [0.361, 2.093], "overpainting": [0.488, 1.531], "brushnetx": [1.0, -1.279], "sdedit": [0.888, -1.664], "flux_text": [0.994, 1.138], "flux_ref": [0.755, 1.698], "qwen_text": [0.023, 1.847], "qwen_ref": [0.201, 2.37]}}, {"i": 22, "sheet": 22, "instruction": "sunflowers from above", "category": "", "meta": "OP-158", "scores": {"ours": [0.736, 1.555], "overpainting": [0.797, 1.68], "brushnetx": [0.596, -0.709], "sdedit": [0.886, 1.386], "flux_text": [0.004, 0.116], "flux_ref": [0.371, 1.405], "qwen_text": [0.004, 0.443], "qwen_ref": [0.925, 1.206]}}, {"i": 23, "sheet": 23, "instruction": "on fire", "category": "", "meta": "OP-108", "scores": {"ours": [0.922, 1.448], "overpainting": [0.846, 0.786], "brushnetx": [0.968, 0.022], "sdedit": [0.992, 1.248], "flux_text": [0.033, -0.341], "flux_ref": [0.047, 1.231], "qwen_text": [0.036, 1.523], "qwen_ref": [0.919, 0.902]}}, {"i": 24, "sheet": 24, "instruction": "shave his leg", "category": "", "meta": "OP-129", "scores": {"ours": [0.996, 0.624], "overpainting": [0.997, 0.596], "brushnetx": [1.0, 0.375], "sdedit": [1.0, 0.446], "flux_text": [0.493, 0.581], "flux_ref": [0.493, 0.605], "qwen_text": [0.797, 0.556], "qwen_ref": [0.806, 0.518]}}, {"i": 25, "sheet": 25, "instruction": "icy blue frost", "category": "", "meta": "OP-058", "scores": {"ours": [0.968, -0.622], "overpainting": [0.948, 0.895], "brushnetx": [0.983, -0.425], "sdedit": [0.994, 0.208], "flux_text": [0.017, 0.523], "flux_ref": [0.422, 0.672], "qwen_text": [0.408, -0.323], "qwen_ref": [0.996, 0.1]}}, {"i": 26, "sheet": 26, "instruction": "leafy green vines", "category": "", "meta": "OP-040", "scores": {"ours": [0.86, 1.031], "overpainting": [0.931, 1.079], "brushnetx": [0.907, 0.466], "sdedit": [0.975, 1.354], "flux_text": [0.28, 1.254], "flux_ref": [0.089, 1.91], "qwen_text": [0.229, 1.54], "qwen_ref": [0.581, 1.245]}}, {"i": 27, "sheet": 27, "instruction": "futuristic robot", "category": "", "meta": "OP-086", "scores": {"ours": [0.973, 0.195], "overpainting": [1.0, 0.243], "brushnetx": [0.988, -0.963], "sdedit": [0.999, -0.812], "flux_text": [0.457, 0.368], "flux_ref": [0.473, 0.352], "qwen_text": [0.461, 1.037], "qwen_ref": [1.0, 0.314]}}, {"i": 28, "sheet": 28, "instruction": "sparkly orange filling", "category": "", "meta": "OP-088", "scores": {"ours": [0.895, 1.204], "overpainting": [0.928, 0.315], "brushnetx": [0.993, -0.182], "sdedit": [0.994, -0.248], "flux_text": [0.368, 0.481], "flux_ref": [0.498, 1.267], "qwen_text": [0.486, 0.611], "qwen_ref": [0.512, 0.55]}}, {"i": 29, "sheet": 29, "instruction": "drips of ketchup", "category": "", "meta": "OP-056", "scores": {"ours": [0.947, 0.846], "overpainting": [0.932, -0.113], "brushnetx": [0.96, -0.292], "sdedit": [0.988, 1.195], "flux_text": [0.678, 1.388], "flux_ref": [0.841, 1.274], "qwen_text": [0.525, 1.018], "qwen_ref": [0.973, 1.655]}}], "categories": [], "intro": "<p>30 random cases from the 180-case test set of the Overpainting paper. Its hand-drawn mask marks where the edit goes: white must change, gray may change, black must stay.</p><ul><li><b>F1</b> \u2191 how well the result follows the mask, white changed and black kept (0 to 1)</li><li><b>Rew</b> \u2191 EditReward: how well the result follows the instruction and how good it looks</li></ul>"}, "realedit": {"label": "RealEdit-100", "dir": "realedit", "cols": 7, "panels": [{"kind": "source", "label": "Source", "key": "", "ours": false}, {"kind": "method", "label": "Ours", "key": "ours", "ours": true}, {"kind": "method", "label": "Overpainting", "key": "overpainting", "ours": false}, {"kind": "method", "label": "BrushNetX", "key": "brushnetx", "ours": false}, {"kind": "method", "label": "SDEdit", "key": "sdedit", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text", "key": "flux_text", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text + trimap", "key": "flux_ref", "ours": false}, {"kind": "map", "label": "Trimap", "key": "", "ours": false}, {"kind": "target", "label": "Human edit", "key": "", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text", "key": "qwen_text", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text + trimap", "key": "qwen_ref", "ours": false}], "cases": [{"i": 0, "sheet": 0, "instruction": "Remove the man from the photo.", "category": "remove", "meta": "RealEdit 6saj5m \u00b7 realedit-diff", "scores": {"ours": [0.921, 2.614, 0.01466], "overpainting": [0.937, 0.964, 0.05243], "brushnetx": [0.994, 2.638, 0.01828], "sdedit": [0.978, -1.368, 0.11183], "flux_text": [0.793, -0.018, 0.04568], "flux_ref": [0.795, 0.168, 0.04894], "qwen_text": [0.914, 2.346, 0.05235], "qwen_ref": [0.915, 2.302, 0.05084]}}, {"i": 6, "sheet": 6, "instruction": "Add Ghostface from Scream in the window.", "category": "add", "meta": "RealEdit a18bu5 \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 1.012, 0.22626], "overpainting": [1.0, 1.02, 0.21907], "brushnetx": [1.0, 0.8, 0.27588], "sdedit": [0.998, -0.395, 0.2429], "flux_text": [0.998, 1.145, 0.27965], "flux_ref": [0.998, 1.001, 0.29079], "qwen_text": [1.0, 1.506, 0.20682], "qwen_ref": [0.996, 1.308, 0.22778]}}, {"i": 9, "sheet": 9, "instruction": "Replace the basketball with a cinderblock.", "category": "change", "meta": "RealEdit iuyepb \u00b7 realedit-diff", "scores": {"ours": [0.984, 2.212, 0.07472], "overpainting": [1.0, 1.45, 0.06542], "brushnetx": [0.99, -0.417, 0.05994], "sdedit": [0.983, -0.069, 0.06364], "flux_text": [0.905, 2.263, 0.06333], "flux_ref": [0.872, 2.27, 0.09493], "qwen_text": [0.501, 1.293, 0.08783], "qwen_ref": [0.587, 1.785, 0.08249]}}, {"i": 15, "sheet": 15, "instruction": "Add Christmas flair to the Pajama Kid, like a Santa hat.", "category": "add", "meta": "RealEdit 5iy6rn \u00b7 realedit-add-hull", "scores": {"ours": [0.999, 2.04, 0.13998], "overpainting": [0.98, 2.051, 0.15188], "brushnetx": [1.0, 1.919, 0.15408], "sdedit": [0.999, 2.25, 0.20981], "flux_text": [0.697, 1.294, 0.24087], "flux_ref": [0.99, 1.617, 0.25516], "qwen_text": [0.883, 1.565, 0.21165], "qwen_ref": [1.0, 1.966, 0.14819]}}, {"i": 17, "sheet": 17, "instruction": "Remove the people in the background.", "category": "remove", "meta": "RealEdit 6f0g4k \u00b7 realedit-diff", "scores": {"ours": [0.983, 2.072, 0.03524], "overpainting": [0.895, 1.769, 0.02373], "brushnetx": [0.999, 1.121, 0.06799], "sdedit": [0.997, 1.791, 0.06503], "flux_text": [0.991, 1.842, 0.0401], "flux_ref": [0.97, 2.14, 0.04708], "qwen_text": [0.904, 1.534, 0.04291], "qwen_ref": [0.937, 2.107, 0.04321]}}, {"i": 21, "sheet": 21, "instruction": "Remove the hand from her hip.", "category": "remove", "meta": "RealEdit 6ec4bi \u00b7 realedit-diff", "scores": {"ours": [0.981, 1.15, 0.01234], "overpainting": [0.978, 1.341, 0.0245], "brushnetx": [0.983, 1.109, 0.00944], "sdedit": [0.979, 1.047, 0.00787], "flux_text": [0.653, 1.724, 0.06022], "flux_ref": [0.669, 1.852, 0.06524], "qwen_text": [0.291, 1.176, 0.05465], "qwen_ref": [0.977, 1.442, 0.03541]}}, {"i": 24, "sheet": 24, "instruction": "Put faces on the grapes.", "category": "add", "meta": "RealEdit b0bdux \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 0.282, 0.3272], "overpainting": [1.0, 0.77, 0.23725], "brushnetx": [0.996, -1.327, 0.66816], "sdedit": [0.991, -0.631, 0.26944], "flux_text": [1.0, 0.666, 0.23678], "flux_ref": [1.0, 0.712, 0.2553], "qwen_text": [1.0, 1.596, 0.24], "qwen_ref": [0.004, 0.578, 0.24335]}}, {"i": 25, "sheet": 25, "instruction": "Add graffiti text \"The beatings will continue until moral improves\" in the top center above the white sticker.", "category": "add", "meta": "RealEdit k52zbm \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 0.607, 0.14155], "overpainting": [1.0, -0.462, 0.17603], "brushnetx": [1.0, -1.661, 0.2952], "sdedit": [1.0, -0.335, 0.11044], "flux_text": [0.984, 1.157, 0.14216], "flux_ref": [1.0, 0.091, 0.1524], "qwen_text": [0.983, 1.575, 0.15702], "qwen_ref": [1.0, 0.984, 0.17328]}}, {"i": 28, "sheet": 28, "instruction": "Change \"chucho\" to \"Chencho\".", "category": "change", "meta": "RealEdit itk5k6 \u00b7 realedit-diff", "scores": {"ours": [0.938, 0.5, 0.05461], "overpainting": [0.952, 0.122, 0.06279], "brushnetx": [0.954, -0.973, 0.07652], "sdedit": [0.996, -1.149, 0.07622], "flux_text": [0.739, 1.27, 0.04572], "flux_ref": [0.495, -0.999, 0.16565], "qwen_text": [0.867, 1.207, 0.07725], "qwen_ref": [0.938, 1.257, 0.08078]}}, {"i": 30, "sheet": 30, "instruction": "Remove the text.", "category": "remove", "meta": "RealEdit b5q5q4 \u00b7 realedit-diff", "scores": {"ours": [0.835, 2.428, 0.0594], "overpainting": [0.82, 2.35, 0.06394], "brushnetx": [0.994, 1.935, 0.08517], "sdedit": [0.991, 0.866, 0.16689], "flux_text": [0.828, 2.355, 0.05601], "flux_ref": [0.829, 1.98, 0.09582], "qwen_text": [0.806, 2.154, 0.11175], "qwen_ref": [0.824, 2.558, 0.10979]}}, {"i": 32, "sheet": 32, "instruction": "Add flames to the palms.", "category": "add", "meta": "RealEdit drbkwu \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 1.088, 0.13422], "overpainting": [1.0, 2.17, 0.14232], "brushnetx": [1.0, -0.393, 0.61663], "sdedit": [0.998, -0.785, 0.33198], "flux_text": [1.0, 2.17, 0.13955], "flux_ref": [1.0, 1.908, 0.12616], "qwen_text": [1.0, 2.084, 0.11953], "qwen_ref": [0.021, 0.951, 0.16337]}}, {"i": 39, "sheet": 39, "instruction": "Change the NFL text to SFL.", "category": "change", "meta": "RealEdit 4pq4w8 \u00b7 realedit-diff", "scores": {"ours": [0.9, -0.595, 0.13771], "overpainting": [0.973, 1.743, 0.06512], "brushnetx": [0.941, 2.081, 0.06056], "sdedit": [0.995, 0.179, 0.12392], "flux_text": [0.879, 1.549, 0.07357], "flux_ref": [0.875, 1.551, 0.08314], "qwen_text": [0.683, 1.761, 0.05479], "qwen_ref": [0.237, 1.269, 0.0877]}}, {"i": 46, "sheet": 46, "instruction": "Remove the text bubble.", "category": "remove", "meta": "RealEdit 6p8p3q \u00b7 realedit-diff", "scores": {"ours": [0.963, 2.788, 0.00972], "overpainting": [0.965, 2.777, 0.03063], "brushnetx": [0.98, 2.719, 0.00347], "sdedit": [0.997, 1.906, 0.01898], "flux_text": [0.965, 2.761, 0.01294], "flux_ref": [0.964, 2.133, 0.14728], "qwen_text": [0.964, 2.75, 0.02001], "qwen_ref": [0.964, 2.727, 0.01982]}}, {"i": 47, "sheet": 47, "instruction": "Give this cat fish eyes.", "category": "add", "meta": "RealEdit bhm9lx \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 1.396, 0.10974], "overpainting": [1.0, 1.246, 0.09972], "brushnetx": [1.0, 1.272, 0.09315], "sdedit": [0.999, 0.587, 0.07644], "flux_text": [1.0, 0.752, 0.10541], "flux_ref": [1.0, 0.612, 0.12336], "qwen_text": [0.03, 0.512, 0.12274], "qwen_ref": [0.983, 0.68, 0.1381]}}, {"i": 56, "sheet": 56, "instruction": "Remove the person in the middle.", "category": "remove", "meta": "RealEdit 9yie6w \u00b7 realedit-diff", "scores": {"ours": [0.971, 2.532, 0.01543], "overpainting": [0.94, 2.47, 0.02883], "brushnetx": [0.994, 2.291, 0.06915], "sdedit": [0.982, -0.969, 0.08005], "flux_text": [0.962, 2.548, 0.02489], "flux_ref": [0.943, 2.589, 0.03508], "qwen_text": [0.547, 2.319, 0.04933], "qwen_ref": [0.96, 2.258, 0.03123]}}, {"i": 60, "sheet": 60, "instruction": "Add Santa delivering the gifts.", "category": "add", "meta": "RealEdit 7m0433 \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 1.63, 0.15329], "overpainting": [0.976, 1.321, 0.21872], "brushnetx": [1.0, -0.212, 0.24821], "sdedit": [0.999, -0.246, 0.18439], "flux_text": [0.987, 1.453, 0.1661], "flux_ref": [0.991, 1.56, 0.18464], "qwen_text": [0.987, 1.915, 0.19778], "qwen_ref": [1.0, 1.519, 0.19893]}}, {"i": 61, "sheet": 61, "instruction": "Add a small fire to the pot on the stove.", "category": "add", "meta": "RealEdit 5jytrq \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 1.523, 0.045], "overpainting": [0.999, 2.049, 0.05496], "brushnetx": [1.0, 0.503, 0.05861], "sdedit": [1.0, 0.722, 0.05756], "flux_text": [0.957, 2.174, 0.0985], "flux_ref": [0.953, 1.878, 0.0964], "qwen_text": [1.0, 1.811, 0.06745], "qwen_ref": [0.999, 1.825, 0.06767]}}, {"i": 65, "sheet": 65, "instruction": "Make the Curiosity Rover shoot an alien cat with a laser beam.", "category": "change", "meta": "RealEdit dbf3vm \u00b7 realedit-diff", "scores": {"ours": [0.893, -0.455, 0.23394], "overpainting": [0.93, -0.853, 0.33504], "brushnetx": [0.943, -0.13, 0.2295], "sdedit": [0.978, -0.415, 0.26855], "flux_text": [0.525, -0.681, 0.46365], "flux_ref": [0.872, -0.236, 0.38625], "qwen_text": [0.471, 0.274, 0.41203], "qwen_ref": [0.989, 0.189, 0.29595]}}, {"i": 66, "sheet": 66, "instruction": "Change the hair color to black.", "category": "change", "meta": "RealEdit 57duju \u00b7 realedit-diff", "scores": {"ours": [0.917, 1.386, 0.01921], "overpainting": [0.817, 0.926, 0.07509], "brushnetx": [0.996, 1.297, 0.11553], "sdedit": [0.994, 0.922, 0.06601], "flux_text": [0.882, 1.174, 0.01581], "flux_ref": [0.455, 0.214, 0.13294], "qwen_text": [0.875, 1.084, 0.02113], "qwen_ref": [0.874, 1.032, 0.02312]}, "missing": {"nanobanana_ref": "No image: refused by the API (prohibited content)"}}, {"i": 67, "sheet": 67, "instruction": "Make it look like my shirt is hiding the belt.", "category": "change", "meta": "RealEdit 7p8z7f \u00b7 realedit-diff", "scores": {"ours": [0.994, 1.049, 0.03941], "overpainting": [0.812, 1.398, 0.02339], "brushnetx": [0.993, 0.962, 0.0506], "sdedit": [0.986, 1.001, 0.06276], "flux_text": [0.778, 1.275, 0.04525], "flux_ref": [0.768, 1.443, 0.04887], "qwen_text": [0.69, 1.869, 0.06596], "qwen_ref": [0.755, 1.928, 0.05041]}}, {"i": 69, "sheet": 69, "instruction": "Add a cursive tattoo \"Tayja\" above the collarbone.", "category": "add", "meta": "RealEdit byu924 \u00b7 realedit-add-hull", "scores": {"ours": [1.0, 1.828, 0.13858], "overpainting": [0.999, 1.408, 0.16661], "brushnetx": [1.0, 0.626, 0.178], "sdedit": [1.0, 0.601, 0.13414], "flux_text": [0.998, 1.344, 0.20107], "flux_ref": [0.999, 1.039, 0.1335], "qwen_text": [1.0, 1.591, 0.15052], "qwen_ref": [1.0, 0.466, 0.29571]}}, {"i": 73, "sheet": 73, "instruction": "Replace the can of beer with a Monster Zero Ultra can.", "category": "change", "meta": "RealEdit 9jv4ni \u00b7 realedit-diff", "scores": {"ours": [0.984, -0.509, 0.17521], "overpainting": [0.984, 0.183, 0.15018], "brushnetx": [0.997, 0.064, 0.14946], "sdedit": [0.882, 0.552, 0.12053], "flux_text": [0.982, -0.563, 0.12765], "flux_ref": [0.985, -0.121, 0.14873], "qwen_text": [0.43, 1.065, 0.16281], "qwen_ref": [0.486, 1.124, 0.1693]}}, {"i": 74, "sheet": 74, "instruction": "Remove the big black object.", "category": "remove", "meta": "RealEdit 75opco \u00b7 realedit-diff", "scores": {"ours": [0.875, -1.175, 0.03094], "overpainting": [0.875, -1.198, 0.03245], "brushnetx": [0.983, -1.034, 0.04872], "sdedit": [0.991, -1.322, 0.12175], "flux_text": [0.826, 1.691, 0.05088], "flux_ref": [0.879, -1.185, 0.10142], "qwen_text": [0.473, -0.965, 0.10512], "qwen_ref": [0.473, -0.591, 0.11138]}}, {"i": 77, "sheet": 77, "instruction": "Remove the glare on the left.", "category": "remove", "meta": "RealEdit 89tj78 \u00b7 realedit-diff", "scores": {"ours": [0.909, 1.096, 0.02264], "overpainting": [0.873, 0.518, 0.06653], "brushnetx": [0.991, 0.761, 0.07977], "sdedit": [0.988, 0.89, 0.03254], "flux_text": [0.908, 1.112, 0.02851], "flux_ref": [0.907, 1.041, 0.03158], "qwen_text": [0.878, 1.075, 0.056], "qwen_ref": [0.878, 1.022, 0.05228]}}, {"i": 81, "sheet": 81, "instruction": "Remove the tree and reveal the sky background.", "category": "remove", "meta": "RealEdit a6yjig \u00b7 realedit-diff", "scores": {"ours": [0.957, 0.156, 0.02448], "overpainting": [0.948, 0.37, 0.14167], "brushnetx": [0.968, -0.919, 0.10723], "sdedit": [0.988, -1.301, 0.29636], "flux_text": [0.957, 0.089, 0.03821], "flux_ref": [0.947, 1.121, 0.14686], "qwen_text": [0.957, -0.008, 0.03976], "qwen_ref": [0.026, -1.349, 0.27324]}}, {"i": 86, "sheet": 86, "instruction": "Remove the girl from the picture.", "category": "remove", "meta": "RealEdit 79z5p5 \u00b7 realedit-diff", "scores": {"ours": [0.979, 2.458, 0.03555], "overpainting": [0.978, 2.318, 0.05325], "brushnetx": [0.967, 2.397, 0.04135], "sdedit": [0.998, 2.394, 0.07619], "flux_text": [0.979, 2.447, 0.04213], "flux_ref": [0.801, 2.592, 0.21168], "qwen_text": [0.976, 2.227, 0.11496], "qwen_ref": [0.977, 2.355, 0.13571]}}, {"i": 87, "sheet": 87, "instruction": "Make the dog look evil.", "category": "change", "meta": "RealEdit chd4gy \u00b7 realedit-diff", "scores": {"ours": [0.971, 1.341, 0.19722], "overpainting": [0.846, 1.469, 0.17652], "brushnetx": [0.997, 0.246, 0.20593], "sdedit": [0.992, 1.557, 0.16456], "flux_text": [0.844, 1.703, 0.16447], "flux_ref": [0.482, 0.936, 0.22207], "qwen_text": [0.644, 1.249, 0.25948], "qwen_ref": [0.906, 1.039, 0.26271]}}, {"i": 90, "sheet": 90, "instruction": "Add a shark in the background to make it look like it's going to attack the diver.", "category": "add", "meta": "RealEdit 6yiwcg \u00b7 realedit-add-hull", "scores": {"ours": [0.999, 1.903, 0.14928], "overpainting": [0.985, 1.325, 0.18928], "brushnetx": [1.0, 1.228, 0.14284], "sdedit": [1.0, -0.043, 0.17496], "flux_text": [0.958, 1.501, 0.18538], "flux_ref": [0.981, 1.607, 0.17754], "qwen_text": [0.989, 1.86, 0.15854], "qwen_ref": [0.994, 1.764, 0.14143]}}, {"i": 93, "sheet": 93, "instruction": "Remove the shadow from my face and body.", "category": "remove", "meta": "RealEdit 6uxtgv \u00b7 realedit-diff", "scores": {"ours": [0.979, 0.117, 0.04828], "overpainting": [0.852, 0.027, 0.03815], "brushnetx": [0.994, -0.201, 0.05899], "sdedit": [0.992, -0.099, 0.05535], "flux_text": [0.653, 0.72, 0.0785], "flux_ref": [0.476, 0.683, 0.15618], "qwen_text": [0.494, 0.429, 0.08406], "qwen_ref": [0.494, 0.406, 0.07713]}}, {"i": 94, "sheet": 94, "instruction": "Change the hair to brown and the eyes to green.", "category": "change", "meta": "RealEdit 5kbovu \u00b7 realedit-diff", "scores": {"ours": [0.968, 1.968, 0.04977], "overpainting": [0.96, 1.846, 0.06078], "brushnetx": [0.987, 1.642, 0.15059], "sdedit": [0.994, 1.794, 0.10281], "flux_text": [0.934, 1.857, 0.03416], "flux_ref": [0.532, 1.493, 0.2038], "qwen_text": [0.953, 1.834, 0.02976], "qwen_ref": [0.955, 1.973, 0.03]}}], "categories": ["remove", "add", "change"], "intro": "<p>30 of the 100 cases of RealEdit-100, drawn evenly over the three request types: real requests posted to r/PhotoshopRequest, each with the edit a person made for it (RealEdit test split; 34 remove, 33 add, 33 change). The trimap is drawn from where that human edit changed the photo: white must change, gray may change, black must stay. An add request has no white, only a gray area around where the object went.</p><ul><li><b>F1</b> \u2191 how well the result follows the trimap, white changed and black kept (0 to 1)</li><li><b>Rew</b> \u2191 EditReward: how well the result follows the instruction and how good it looks</li><li><b>DS</b> \u2193 image difference to the human edit: DreamSim between the whole result and the human edit, averaged over 224-pixel tiles at full resolution</li></ul>", "inputs": "Input and human edit"}};
+let S = null, MAP = 0;
+const pos = p => `${(p % S.cols) / (S.cols - 1) * 100}% ${Math.floor(p / S.cols) * 100}%`;
+const host = document.getElementById("cases");
+const toggle = document.getElementById("overlay");
+const zoom = document.getElementById("zoom");
+const order = document.getElementById("order");
+const category = document.getElementById("category");
+const esc = s => s.replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+const lazy = new IntersectionObserver(entries => entries.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.querySelectorAll("[data-bg]").forEach(load);
+  lazy.unobserve(e.target);
+}), { rootMargin: "1400px" });
+function load(el) { el.style.backgroundImage = `url(${el.dataset.bg})`; }
+function tile(c, i, p) {
+  const src = `${S.dir}/case_${c.sheet}.jpg`;
+  const ov = p.kind === "method" ? `<span class="ov" data-bg="${src}" style="background-position:${pos(MAP)}"${toggle.checked ? "" : " hidden"}></span>` : "";
+  const s = c.scores[p.key], gone = c.missing && c.missing[p.key];
+  const line = s ? `<span>F1 ${s[0].toFixed(3)} · Rew ${s[1].toFixed(2)}${s.length > 2 ? ` · DS ${s[2].toFixed(3)}` : ""}</span>`
+    : gone ? `<span>${esc(gone)}</span>` : "";
+  return `<figure class="${p.ours ? "ours" : ""}"><button class="tile" type="button" aria-label="Enlarge ${p.label}" data-bg="${src}" data-label="${p.label}" data-pos="${pos(i)}" style="background-position:${pos(i)}">${ov}${ov && ENH.tag}</button>
+    <figcaption><b>${p.label}</b>${line}</figcaption></figure>`;
+}
+function render() {
+  const sorted = S.cases.filter(c => !category.value || c.category === category.value).sort(orders[order.value]);
+  document.getElementById("count").textContent = `${sorted.length} cases`;
+  host.innerHTML = sorted.map(c => `<article class="case"><h2>${c.category ? `Edit type: ${esc(c.category.replace(/_/g, " "))}` : esc(c.meta)}</h2>
+    <p class="instr">${esc(c.instruction)}</p>
+    <div class="row-label">${S.inputs || "Input"}</div><div class="row">${S.panels.map((p, i) => p.kind !== "method" ? tile(c, i, p) : "").join("")}</div>
+    <div class="row-label">Results</div><div class="row">${S.panels.map((p, i) => p.kind === "method" ? tile(c, i, p) : "").join("")}</div></article>`).join("") || `<p class="empty">No cases of this edit type in the sample.</p>`;
+  lazy.disconnect();
+  host.querySelectorAll(".case").forEach(c => lazy.observe(c));
+}
+const f1 = (c, key) => c.scores[key][0];
+const orders = {
+  drawn: (p, q) => p.i - q.i,
+  ours: (p, q) => f1(p, "ours") - f1(q, "ours"),
+  ds: (p, q) => q.scores.ours[2] - p.scores.ours[2],
+  gap: (p, q) => (f1(p, "ours") - f1(p, "overpainting")) - (f1(q, "ours") - f1(q, "overpainting")),
+};
+function show(name) {
+  S = SETS[name];
+  MAP = S.panels.findIndex(p => p.kind === "map");
+  document.documentElement.style.setProperty("--cols", S.cols);
+  document.getElementById("intro").innerHTML = S.intro;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.set === name));
+  category.innerHTML = `<option value="">All</option>` + S.categories.map(c => `<option value="${c}">${c.replace(/_/g, " ")}</option>`).join("");
+  document.getElementById("filter").hidden = !S.categories.length;
+  const ds = order.querySelector('[value="ds"]');
+  ds.hidden = ds.disabled = S.cases[0].scores.ours.length < 3;
+  order.value = "drawn";
+  render();
+}
+const fromHash = () => SETS[location.hash.slice(1)] ? location.hash.slice(1) : Object.keys(SETS)[0];
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) { location.hash = b.dataset.set; show(b.dataset.set); }
+});
+window.addEventListener("hashchange", () => show(fromHash()));
+order.addEventListener("change", render);
+category.addEventListener("change", render);
+toggle.addEventListener("change", () => {
+  document.querySelectorAll(".case .ov").forEach(o => { o.hidden = !toggle.checked; });
+  if (!zoom.hidden) open(cur);
+});
+host.addEventListener("click", e => {
+  const t = e.target.closest(".tile");
+  if (!t) return;
+  open(t);
+});
+// Enlarged view: ← → (or a swipe) steps through every image on the page in reading order, across cases.
+const zTile = zoom.querySelector(".tile"), zCap = zoom.querySelector("figcaption");
+let cur = null, x0 = null;
+function open(t) {
+  cur = t;
+  const tiles = [...host.querySelectorAll(".tile")], k = tiles.indexOf(t);
+  const card = t.closest(".case"), cards = [...host.querySelectorAll(".case")];
+  const ov = t.querySelector(".ov:not([hidden])"), score = t.closest("figure").querySelector("figcaption span");
+  zTile.className = t.classList.contains("env") ? "tile env" : "tile";
+  zTile.style.backgroundImage = `url(${t.dataset.bg})`;
+  zTile.style.backgroundPosition = t.dataset.pos;
+  zTile.innerHTML = ov ? `<span class="ov" style="background-image:url(${ov.dataset.bg});background-position:${ov.style.backgroundPosition}"></span>${ENH.tag}` : "";
+  zCap.innerHTML = `<b>${esc(t.dataset.label)}</b>${score ? `<span>${esc(score.textContent)}</span>` : ""}
+    <small>Case ${cards.indexOf(card) + 1} of ${cards.length} · ${esc((card.querySelector(".instr") || card.querySelector("h2")).textContent)}</small>`;
+  zoom.querySelector(".prev").disabled = k <= 0;
+  zoom.querySelector(".next").disabled = k >= tiles.length - 1;
+  if (zoom.hidden) { zoom.hidden = false; zoom.focus(); }
+}
+function step(d) {
+  const tiles = [...host.querySelectorAll(".tile")], t = tiles[tiles.indexOf(cur) + d];
+  if (t) open(t);
+}
+// Closing hands focus back to the last image shown, which also scrolls the page to it.
+function close() { zoom.hidden = true; if (cur) cur.focus(); }
+zoom.addEventListener("click", e => {
+  const b = e.target.closest(".nav");
+  if (!b) close(); else if (!b.disabled) step(b.classList.contains("next") ? 1 : -1);
+});
+zoom.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+zoom.addEventListener("touchend", e => {
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 40) { e.preventDefault(); step(dx < 0 ? 1 : -1); }
+});
+function zoomKey(e) {
+  if (e.key === "Escape") close();
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") step(e.key === "ArrowRight" ? 1 : -1);
+  else return false;
+  e.preventDefault();
+  return true;
+}
+document.addEventListener("keydown", e => {
+  if (!zoom.hidden && zoomKey(e)) return;
+  if ((e.key === "o" || e.key === "O") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest("input[type=text], textarea, select, [contenteditable]")) {
+    e.preventDefault(); ENH.key();
+  }
+});
+show(fromHash());
+</script>
+<script>ENH.init();</script>
+<script>
+// --n = the most tiles in any row; a row whose 2:1 tiles would not fit at two columns each keeps them at one.
+(() => {
+  const host = document.getElementById("cases");
+  let queued = false;
+  function fit() {
+    queued = false;
+    const rows = [...host.querySelectorAll(".row")];
+    const n = Math.max(0, ...rows.map(r => r.children.length));
+    if (!n) return;
+    document.documentElement.style.setProperty("--n", n);
+    for (const r of rows) {
+      const units = [...r.children].reduce((s, f) => s + (f.classList.contains("wide") ? 2 : 1), 0);
+      r.classList.toggle("squeeze", units > n);
+    }
+  }
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(fit); } })
+    .observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  fit();
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libertinus+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style id="main-theme">
+/* Same look as the main page: white, Libertinus Sans, one blue accent, light only. */
+:root, :root:not([data-theme="light"]), :root[data-theme="dark"] {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #ffffff; --fg: #1a1a1a; --muted: #5f6368; --line: #e2e2e2;
+  --ours: #1a5fb4; --on-ours: #ffffff; --accent: #1a5fb4;
+  --stage: #ffffff; --on-stage: #1a1a1a;
+  --sans: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+  --display: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+}
+html body { background: #fff; color: #1a1a1a; font-family: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; font-size: 17px; }
+h1 { font-weight: 700; }
+a { color: #1a5fb4; text-decoration: none; } a:hover { text-decoration: underline; }
+.col.ours h2 { color: #1a5fb4; font-weight: 700; }
+#a-load { background: #1a1a1a; font-family: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; }
+</style>
+<style>
+#to-top { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 15; min-height: 44px; padding: 0 18px; border: 1px solid #bbb; border-radius: 999px; background: #fff; color: #1a1a1a; font: 16px "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; cursor: pointer; }
+#to-top:hover { background: #f5f5f5; }
+#to-top[hidden] { display: none; }
+#a-load { right: auto !important; left: 16px; }
+</style>
+<button type="button" id="to-top" hidden>↑ Back to top</button>
+<script>{
+  const b = document.getElementById("to-top"), upd = () => { b.hidden = scrollY < 400; };
+  addEventListener("scroll", upd, { passive: true }); upd();
+  b.addEventListener("click", () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+}</script>
+</body></html>

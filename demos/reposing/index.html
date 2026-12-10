@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Reposing Demo</title>
+<link rel="icon" href="../../assets/judge-icon.svg" type="image/svg+xml">
+</head><body>
+<style>
+/* A stack of case cards: each is one contact sheet (--cols x --rows cells), shown as an Input row over a Results row. */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --fg: #17202a; --muted: #5b6875; --line: #d7dee5; --ours: #0b6e6e;
+  --scrim: rgba(12, 16, 20, .9); --on-scrim: #ffffff; --nav: rgba(255, 255, 255, .12); --nav-hover: rgba(255, 255, 255, .24); --cols: 6; --rows: 2; --ar: 1;
+  --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171c; --panel: #1b2229; --fg: #e8edf2; --muted: #9aa7b4; --line: #2e3842; --ours: #4cc7c0; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12171c; --panel: #1b2229; --fg: #e8edf2; --muted: #9aa7b4; --line: #2e3842; --ours: #4cc7c0; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 72ch; margin: 0 0 18px; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); display: flex; flex-wrap: wrap;
+  gap: 8px 18px; align-items: center; padding-block: 8px; color: var(--muted); border-bottom: 1px solid var(--line); }
+select { font: inherit; color: var(--fg); background-color: var(--panel); border: 1px solid var(--line);
+  padding: 4px 30px 4px 8px; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+select:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.case { padding-block: 14px; border-bottom: 1px solid var(--line); }
+.case h2 { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--muted); margin: 0 0 6px; overflow-wrap: anywhere; }
+.row { --tw: clamp(130px, calc((min(100vw, 1280px) - 32px - 40px) / 6), 200px);
+  display: flex; flex-wrap: wrap; gap: 8px; }
+.row + .row { margin-top: 6px; }
+.row > figure { flex: 0 0 var(--tw); }
+.row-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin: 8px 0 3px; text-transform: uppercase; letter-spacing: .04em; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 12px; line-height: 1.3; margin-top: 3px; }
+figcaption b { font-weight: 600; display: block; }
+figcaption span { font-family: var(--mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+figcaption .n { white-space: nowrap; }
+figure.ours figcaption b { color: var(--fg); }
+.tile { position: relative; display: block; width: 100%; max-width: 100%; aspect-ratio: var(--ar); padding: 0; border: 0; cursor: zoom-in;
+  background-color: var(--line); background-repeat: no-repeat; background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%); }
+figure.ours .tile { outline: 2px solid var(--fg); outline-offset: 1px; }
+.tile:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.ov { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%); mix-blend-mode: screen; pointer-events: none; }
+.ov[hidden] { display: none; }
+#zoom { position: fixed; inset: 0; z-index: 20; background: var(--scrim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: var(--on-scrim); cursor: zoom-out; padding: 16px; }
+#zoom { --zh: min(calc(86vw / var(--ar)), 76vh); }
+#zoom .tile { width: calc(var(--zh) * var(--ar)); cursor: zoom-out; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.tabs button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; padding: 6px 14px 8px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ours); border-bottom-color: var(--ours); }
+.tabs button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.swap { font: inherit; font-size: 11px; font-weight: 600; color: var(--ours); background: var(--panel); border: 1px solid var(--line);
+  padding: 1px 6px; margin-top: 3px; cursor: pointer; }
+.swap:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+kbd { font-family: var(--mono); font-size: 11px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+.lede p { margin: 0 0 4px; }
+.lede ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; font-size: 14px; }
+.lede b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--fg); }
+#zoom:focus { outline: none; }
+/* The enlarged image sits in a fixed frame centred on screen and the caption hangs below it, so stepping never
+   moves the image: neither a caption of another length nor an envmap's 2:1 shape shifts it. */
+#zoom figure { position: relative; width: 100%; height: var(--zh); margin: 0 0 4.5em; display: grid; place-items: center; }
+#zoom figcaption { position: absolute; top: calc(100% + 8px); left: 0; right: 0; max-width: min(86vw, 80ch); margin: 0 auto;
+  text-align: center; font-size: 14px; }
+#zoom figcaption span { color: var(--on-scrim); opacity: .8; font-size: 12px; }
+#zoom figcaption small { display: block; font-size: 12px; opacity: .7; margin-top: 2px; }
+.nav { position: fixed; top: 50%; translate: 0 -50%; width: 44px; height: 72px; border: 0; border-radius: 4px; padding: 0;
+  background: var(--nav); color: var(--on-scrim); font: 400 34px/1 var(--sans); cursor: pointer; }
+.nav:hover { background: var(--nav-hover); }
+.nav:disabled { opacity: .25; cursor: default; }
+.nav:focus-visible { outline: 2px solid var(--on-scrim); outline-offset: 2px; }
+.nav.prev { left: max(8px, env(safe-area-inset-left, 0px)); }
+.nav.next { right: max(8px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 600px) { .nav { width: 32px; height: 56px; font-size: 28px; } }
+@media (max-width: 760px) { h1 { font-size: 23px; } }
+</style>
+<style>
+/* Supplemental-review layer: prominent toggles and hints, labelled overlays. */
+:root { --on-ours: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --on-ours: #0b1a1a; } }
+:root[data-theme="dark"] { --on-ours: #0b1a1a; }
+figure.ours .tile { outline: 3px solid var(--ours); outline-offset: 1px; }
+figure.ours figcaption b { color: var(--ours); }
+/* The click-to-enlarge hint in the sticky bar. */
+.hint-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--ours); color: var(--on-ours);
+  font-weight: 600; font-size: 13.5px; border-radius: 999px; padding: 4px 12px; }
+.hint-chip kbd { background: transparent; color: inherit; border-color: currentColor; }
+
+/* A checkbox toggle shown as a pill button. */
+.bar label.pill { border: 1.5px solid var(--ours); color: var(--fg); border-radius: 999px; padding: 3px 12px; font-weight: 600; cursor: pointer;
+  background: var(--panel); user-select: none; }
+.bar label.pill:has(input:checked) { background: var(--ours); color: var(--on-ours); }
+.bar label.pill input { accent-color: var(--ours); }
+.bar label.pill kbd { margin-left: 2px; }
+
+/* The Auto / On / Off overlay control. */
+.mode { display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--ours); border-radius: 999px; padding: 3px 10px 3px 12px;
+  background: var(--panel); color: var(--fg); font-weight: 600; position: relative; overflow: hidden; }
+.mode .seg { display: inline-flex; border-radius: 999px; background: var(--bg); padding: 2px; }
+.mode button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; color: var(--muted); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.mode button[aria-checked="true"] { background: var(--ours); color: var(--on-ours); }
+.mode button:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.mode .state { font: 600 11px var(--mono); color: var(--muted); min-width: 7.5ch; }
+.mode .prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--ours); transform-origin: left; transform: scaleX(0); }
+.mode.auto .prog.run { animation: prog var(--period) linear forwards; }
+@keyframes prog { to { transform: scaleX(1); } }
+
+/* What an overlay is, written on the frame it covers. */
+.tile > .ovtag { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 10px 4px 3px; pointer-events: none;
+  font: 600 10.5px/1.2 var(--mono); letter-spacing: .03em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; text-shadow: 0 0 3px #000, 0 0 2px #000;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .55)); }
+.tile:not(:has(> .ov:not([hidden]))) > .ovtag { display: none; }
+#zoom .tile > .ovtag { font-size: 15px; padding: 18px 8px 8px; }
+
+/* Camera legend (Reframing). */
+.leg { position: absolute; left: 4px; top: 4px; z-index: 2; display: grid; gap: 1px; pointer-events: none; text-align: left;
+  font: 600 10px/1.25 var(--sans); color: #17202a; background: rgba(255, 255, 255, .82); border-radius: 3px; padding: 2px 5px; }
+.leg i { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); }
+.row .leg.est { display: none; }
+#zoom .leg { font-size: 15px; padding: 4px 9px; }
+#zoom .leg i { width: 18px; height: 4px; }
+.camz { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%);
+  transform: scale(1.7); transform-origin: 50% 47%; }
+.tile:has(> .camz) { overflow: hidden; }
+
+.tile:has(> .ov:not([hidden]))::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .32); }
+.ov { filter: brightness(1.5) saturate(1.5); }
+</style>
+<style>
+/* Full width: each row is a grid as wide as the window with one column per result (--n: the most tiles in a row);
+   a 2:1 tile spans two columns where the row has room for it. */
+.wrap { max-width: none; }
+.row { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 8px; }
+.row > figure { flex: none; }
+.row:not(.squeeze) > figure.wide { grid-column: span 2; }
+@media (max-width: 760px) { .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+<div class="wrap">
+  <h1>Reposing Demo</h1>
+  <div class="tabs" role="tablist" aria-label="Test set"><button type="button" role="tab" data-set="coco" aria-selected="false">COCO 1,000</button><button type="button" role="tab" data-set="deepfashion" aria-selected="false">DeepFashion 8,570</button></div>
+  <div class="lede" id="intro"></div>
+  <div class="bar">
+    <label><input type="checkbox" id="overlay" aria-keyshortcuts="O"> Overlay target pose on every result <kbd>O</kbd></label>
+    <label for="order" hidden>Order</label>
+    <select id="order" hidden>
+      <option value="drawn">Random draw</option>
+      <option value="change">Largest requested pose change</option>
+      <option value="ours">Ours furthest from target</option>
+    </select>
+    <span class="hint-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg> Click any image to enlarge it, then <kbd>←</kbd> <kbd>→</kbd> to compare methods</span>
+  </div>
+  <div id="cases"></div>
+</div>
+<div id="zoom" role="dialog" aria-modal="true" aria-label="Enlarged image" tabindex="-1" hidden><button class="nav prev" type="button" aria-label="Previous image">‹</button><figure><div class="tile"></div><figcaption></figcaption></figure><button class="nav next" type="button" aria-label="Next image">›</button></div>
+<script>
+window.ENH_CFG = {
+  overlay: { id: "overlay", name: "Target-pose overlay", text: "pose overlay", period: 2500, key: "O" } };
+// Supplemental-review layer. Needs window.ENH_CFG = { overlay?: { id, name, text, period, key }, pills?: [checkbox ids] }
+// set before this script runs.
+const ENH = (() => {
+  const C = window.ENH_CFG;
+  const tag = C.overlay ? `<span class="ovtag">${C.overlay.text}</span>` : "";
+
+  // The Auto / On / Off overlay control (the page's checkbox stays the state holder).
+  let ctl = null;
+  function overlayCtl(o) {
+    const box = document.getElementById(o.id), lbl = box.closest("label");
+    const el = document.createElement("div");
+    el.className = "mode"; el.style.setProperty("--period", `${o.period}ms`);
+    el.innerHTML = `<span>${o.name}</span><span class="seg" role="radiogroup" aria-label="${o.name}">`
+      + ["auto", "on", "off"].map(m => `<button type="button" role="radio" data-m="${m}">${{ auto: "Auto", on: "On", off: "Off" }[m]}</button>`).join("")
+      + `</span><span class="state" aria-live="off"></span><kbd>${o.key}</kbd><i class="prog"></i>`;
+    lbl.replaceWith(el); lbl.hidden = true; el.append(lbl);
+    const prog = el.querySelector(".prog"), state = el.querySelector(".state");
+    let timer = null;
+    function flip(on) {
+      if (box.checked !== on) { box.checked = on; box.dispatchEvent(new Event("change")); }
+      state.textContent = on ? "overlay" : "result";
+      prog.classList.remove("run"); void prog.offsetWidth; prog.classList.add("run");
+    }
+    function set(m) {
+      clearInterval(timer);
+      el.classList.toggle("auto", m === "auto");
+      el.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.m === m)));
+      if (m === "auto") { flip(false); timer = setInterval(() => flip(!box.checked), o.period); } else flip(m === "on");
+    }
+    el.addEventListener("click", e => { const b = e.target.closest("button"); if (b) set(b.dataset.m); });
+    set("auto");
+    return { key: () => set(box.checked ? "off" : "on") };
+  }
+
+  function init() {
+    for (const id of C.pills || []) document.getElementById(id).closest("label").classList.add("pill");
+    if (C.overlay) ctl = overlayCtl(C.overlay);
+  }
+  return { init, tag, key: () => ctl && ctl.key() };
+})();
+</script>
+<script>
+const SETS = {"coco": {"label": "COCO 1,000", "dir": "sheets", "cols": 6, "rows": 2, "ar": 1, "labels": [["Dist", 3], ["Rew", 2]], "intro": "<p>30 random cases from our 1,000-case COCO test set. Each person is re-posed to match the target pose.</p><ul><li><b>Dist</b> \u2193 how far the pose found in the result is from the target pose, as a fraction of the image size</li><li><b>Rew</b> \u2191 EditReward: how well the result follows the instruction and how good it looks</li></ul>", "panels": [{"kind": "source", "label": "Source", "key": ""}, {"kind": "method", "label": "Ours", "key": "ours", "ours": true}, {"kind": "method", "label": "CFLD", "key": "cfld", "ours": false}, {"kind": "method", "label": "PCDMs", "key": "pcdms", "ours": false}, {"kind": "method", "label": "PCDMs (stage 2)", "key": "pcdms_simple", "ours": false}, {"kind": "method", "label": "Leffa", "key": "leffa", "ours": false}, {"kind": "pose", "label": "Target pose", "key": ""}, {"kind": "method", "label": "FLUX.2 Klein, text", "key": "flux_text", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text + pose", "key": "flux_ref", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text", "key": "qwen_text", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text + pose", "key": "qwen_ref", "ours": false}, {"kind": "iuv", "label": "Target IUV (Leffa's input)", "key": ""}], "cases": [{"i": 0, "id": "000000058666", "sheet": 0, "change": 0.0456, "scores": {"ours": [0.008, -0.2], "cfld": [0.052, -0.76], "pcdms": [0.065, -1.98], "pcdms_simple": [0.014, -0.29], "leffa": [0.017, -2.0], "flux_text": [0.104, -0.4], "flux_ref": [0.02, 0.65], "qwen_text": [0.058, 0.71], "qwen_ref": [0.014, 0.78]}}, {"i": 1, "id": "000000547830", "sheet": 1, "change": 0.0462, "scores": {"ours": [0.034, 0.56], "cfld": [0.126, -2.01], "pcdms": [0.148, -1.87], "pcdms_simple": [0.071, -1.23], "leffa": [0.137, -1.94], "flux_text": [0.17, -0.16], "flux_ref": [0.074, 0.41], "qwen_text": [0.115, 0.54], "qwen_ref": [0.071, 0.61]}}, {"i": 2, "id": "000000283216", "sheet": 2, "change": 0.1296, "scores": {"ours": [0.008, 0.15], "cfld": [0.058, -1.88], "pcdms": [0.077, -1.8], "pcdms_simple": [0.035, -1.96], "leffa": [0.047, -2.05], "flux_text": [0.178, 1.15], "flux_ref": [0.043, 0.77], "qwen_text": [0.124, 1.14], "qwen_ref": [0.11, 1.01]}}, {"i": 3, "id": "000000047948", "sheet": 3, "change": 0.0412, "scores": {"ours": [0.009, 1.1], "cfld": [0.042, -2.02], "pcdms": [0.052, -2.04], "pcdms_simple": [0.024, 0.84], "leffa": [0.02, -1.54], "flux_text": [0.062, 1.21], "flux_ref": [0.021, 1.21], "qwen_text": [0.041, 0.89], "qwen_ref": [0.031, 1.55]}}, {"i": 4, "id": "000000006664", "sheet": 4, "change": 0.0951, "scores": {"ours": [0.008, -0.27], "cfld": [0.021, -1.9], "pcdms": [0.094, -2.01], "pcdms_simple": [0.037, -1.02], "leffa": [0.027, -1.68], "flux_text": [0.111, 0.28], "flux_ref": [0.032, 0.29], "qwen_text": [0.162, 0.65], "qwen_ref": [0.056, 0.85]}}, {"i": 5, "id": "000000382274", "sheet": 5, "change": 0.0445, "scores": {"ours": [0.008, 0.41], "cfld": [0.035, -1.98], "pcdms": [0.05, -2.0], "pcdms_simple": [0.068, -1.27], "leffa": [0.015, -1.93], "flux_text": [0.063, 0.73], "flux_ref": [0.03, 0.16], "qwen_text": [0.049, 0.88], "qwen_ref": [0.035, 0.68]}}, {"i": 6, "id": "000000204489", "sheet": 6, "change": 0.1734, "scores": {"ours": [0.022, 0.94], "cfld": [0.06, -1.42], "pcdms": [0.04, -1.33], "pcdms_simple": [0.07, -1.03], "leffa": [0.081, -0.86], "flux_text": [0.201, 1.45], "flux_ref": [0.155, 1.22], "qwen_text": [0.19, 1.63], "qwen_ref": [0.186, 1.3]}}, {"i": 7, "id": "000000465507", "sheet": 7, "change": 0.0495, "scores": {"ours": [0.008, 0.92], "cfld": [0.029, -1.36], "pcdms": [0.045, -1.75], "pcdms_simple": [0.023, -1.2], "leffa": [0.051, -1.52], "flux_text": [0.085, -0.16], "flux_ref": [0.044, 0.3], "qwen_text": [0.078, 0.88], "qwen_ref": [0.06, 0.93]}}, {"i": 8, "id": "000000253266", "sheet": 8, "change": 0.0394, "scores": {"ours": [0.008, 0.75], "cfld": [0.028, -1.95], "pcdms": [0.024, -1.79], "pcdms_simple": [0.017, -1.69], "leffa": [0.035, -1.72], "flux_text": [0.088, -0.75], "flux_ref": [0.027, 0.48], "qwen_text": [0.039, 0.65], "qwen_ref": [0.04, 0.51]}}, {"i": 9, "id": "000000367856", "sheet": 9, "change": 0.1509, "scores": {"ours": [0.017, 0.8], "cfld": [0.142, -2.0], "pcdms": [0.136, -2.01], "pcdms_simple": [0.124, -1.4], "leffa": [0.047, -1.72], "flux_text": [0.159, -0.19], "flux_ref": [0.056, 0.04], "qwen_text": [0.168, 0.43], "qwen_ref": [0.067, 0.7]}}, {"i": 10, "id": "000000534676", "sheet": 10, "change": 0.0454, "scores": {"ours": [0.015, 0.72], "cfld": [0.057, -1.52], "pcdms": [0.056, -1.76], "pcdms_simple": [0.024, -1.23], "leffa": [0.021, -1.3], "flux_text": [0.074, 0.25], "flux_ref": [0.034, 0.63], "qwen_text": [0.059, 0.92], "qwen_ref": [0.047, 0.81]}}, {"i": 11, "id": "000000474289", "sheet": 11, "change": 0.4207, "scores": {"ours": [0.013, -0.11], "cfld": [0.049, -1.92], "pcdms": [0.189, -1.97], "pcdms_simple": [0.125, -1.89], "leffa": [0.026, -1.76], "flux_text": [0.255, -0.05], "flux_ref": [0.045, -0.99], "qwen_text": [0.379, 0.7], "qwen_ref": [0.113, -0.35]}}, {"i": 12, "id": "000000114937", "sheet": 12, "change": 0.0491, "scores": {"ours": [0.008, 0.93], "cfld": [0.016, -1.98], "pcdms": [0.01, -1.94], "pcdms_simple": [0.015, -0.38], "leffa": [0.017, -1.93], "flux_text": [0.075, 0.2], "flux_ref": [0.014, 0.91], "qwen_text": [0.054, 0.92], "qwen_ref": [0.04, 0.76]}}, {"i": 13, "id": "000000250167", "sheet": 13, "change": 0.2183, "scores": {"ours": [0.009, -0.13], "cfld": [0.098, -1.96], "pcdms": [0.104, -1.79], "pcdms_simple": [0.105, -1.27], "leffa": [0.03, -1.18], "flux_text": [0.16, 0.69], "flux_ref": [0.161, 0.56], "qwen_text": [0.168, 0.84], "qwen_ref": [0.219, 0.58]}}, {"i": 14, "id": "000000114617", "sheet": 14, "change": 0.0228, "scores": {"ours": [0.007, 0.34], "cfld": [0.024, -2.05], "pcdms": [0.015, -2.0], "pcdms_simple": [0.008, -0.74], "leffa": [0.006, -1.17], "flux_text": [0.021, 0.55], "flux_ref": [0.011, 0.63], "qwen_text": [0.024, 0.52], "qwen_ref": [0.021, 0.54]}}, {"i": 15, "id": "000000217339", "sheet": 15, "change": 0.2059, "scores": {"ours": [0.009, 0.56], "cfld": [0.021, -1.71], "pcdms": [0.03, -1.85], "pcdms_simple": [0.109, -1.78], "leffa": [0.096, -1.94], "flux_text": [0.288, 0.15], "flux_ref": [0.06, 0.26], "qwen_text": [0.202, 0.73], "qwen_ref": [0.202, 0.57]}}, {"i": 16, "id": "000000351729", "sheet": 16, "change": 0.104, "scores": {"ours": [0.009, 1.46], "cfld": [0.011, -1.57], "pcdms": [0.015, -0.99], "pcdms_simple": [0.017, -1.88], "leffa": [0.016, -1.19], "flux_text": [0.087, 1.26], "flux_ref": [0.052, 1.02], "qwen_text": [0.096, 1.03], "qwen_ref": [0.083, 1.64]}}, {"i": 17, "id": "000000114158", "sheet": 17, "change": 0.0293, "scores": {"ours": [0.006, 0.92], "cfld": [0.023, -1.88], "pcdms": [0.017, -1.94], "pcdms_simple": [0.015, -0.27], "leffa": [0.023, -1.35], "flux_text": [0.086, 0.4], "flux_ref": [0.009, 0.58], "qwen_text": [0.038, 0.86], "qwen_ref": [0.021, 0.82]}}, {"i": 18, "id": "000000171126", "sheet": 18, "change": 0.0628, "scores": {"ours": [0.008, 0.55], "cfld": [0.016, -1.85], "pcdms": [0.064, -2.03], "pcdms_simple": [0.236, -0.95], "leffa": [0.02, -1.4], "flux_text": [0.064, -0.18], "flux_ref": [0.014, 0.41], "qwen_text": [0.085, 0.46], "qwen_ref": [0.063, 0.25]}}, {"i": 19, "id": "000000178429", "sheet": 19, "change": 0.175, "scores": {"ours": [0.008, 0.22], "cfld": [0.019, -2.01], "pcdms": [0.172, -1.91], "pcdms_simple": [0.032, -1.44], "leffa": [0.028, -1.82], "flux_text": [0.102, 0.22], "flux_ref": [0.02, -1.16], "qwen_text": [0.108, 0.76], "qwen_ref": [0.042, 0.79]}}, {"i": 20, "id": "000000399983", "sheet": 20, "change": 0.0901, "scores": {"ours": [0.008, 0.34], "cfld": [0.019, -1.96], "pcdms": [0.009, -1.96], "pcdms_simple": [0.011, -1.34], "leffa": [0.011, -1.74], "flux_text": [0.095, -0.33], "flux_ref": [0.022, -0.21], "qwen_text": [0.072, 0.59], "qwen_ref": [0.017, 0.55]}}, {"i": 21, "id": "000000360182", "sheet": 21, "change": 0.1678, "scores": {"ours": [0.025, 0.77], "cfld": [0.119, -1.6], "pcdms": [0.037, -1.71], "pcdms_simple": [0.052, -1.24], "leffa": [0.068, -1.76], "flux_text": [0.15, 1.02], "flux_ref": [0.07, 0.6], "qwen_text": [0.168, 1.01], "qwen_ref": [0.119, 1.17]}}, {"i": 22, "id": "000000045842", "sheet": 22, "change": 0.1056, "scores": {"ours": [0.019, 0.6], "cfld": [0.028, -1.84], "pcdms": [0.031, -1.93], "pcdms_simple": [0.029, -0.98], "leffa": [0.045, -1.93], "flux_text": [0.118, 0.2], "flux_ref": [0.109, 0.69], "qwen_text": [0.144, 0.68], "qwen_ref": [0.085, 0.39]}}, {"i": 23, "id": "000000374873", "sheet": 23, "change": 0.2184, "scores": {"ours": [0.013, -0.38], "cfld": [0.319, -2.01], "pcdms": [0.129, -1.91], "pcdms_simple": [0.13, -1.54], "leffa": [0.089, -1.91], "flux_text": [0.153, -0.06], "flux_ref": [0.079, -0.15], "qwen_text": [0.158, 0.64], "qwen_ref": [0.093, 0.41]}}, {"i": 24, "id": "000000383046", "sheet": 24, "change": 0.0725, "scores": {"ours": [0.006, 0.41], "cfld": [0.017, -1.94], "pcdms": [0.021, -1.76], "pcdms_simple": [0.012, -0.57], "leffa": [0.014, -1.94], "flux_text": [0.069, 0.17], "flux_ref": [0.032, 0.49], "qwen_text": [0.065, 0.72], "qwen_ref": [0.072, 0.41]}}, {"i": 25, "id": "000000213393", "sheet": 25, "change": 0.0359, "scores": {"ours": [0.016, 0.41], "cfld": [0.223, -2.05], "pcdms": [0.271, -2.08], "pcdms_simple": [0.033, -0.48], "leffa": [0.106, -1.94], "flux_text": [0.141, 0.5], "flux_ref": [0.049, 0.51], "qwen_text": [0.064, 0.65], "qwen_ref": [0.092, 0.66]}}, {"i": 26, "id": "000000185087", "sheet": 26, "change": 0.036, "scores": {"ours": [0.01, 0.43], "cfld": [0.176, -1.91], "pcdms": [0.172, -1.89], "pcdms_simple": [0.019, -1.08], "leffa": [0.02, -1.67], "flux_text": [0.086, 0.19], "flux_ref": [0.038, 0.49], "qwen_text": [0.075, 0.35], "qwen_ref": [0.052, 0.29]}}, {"i": 27, "id": "000000038123", "sheet": 27, "change": 0.0461, "scores": {"ours": [0.008, 1.05], "cfld": [0.053, 0.15], "pcdms": [0.037, -1.82], "pcdms_simple": [0.06, 0.05], "leffa": [0.017, -0.6], "flux_text": [0.068, 0.46], "flux_ref": [0.015, 0.75], "qwen_text": [0.054, 1.04], "qwen_ref": [0.05, 0.87]}}, {"i": 28, "id": "000000160931", "sheet": 28, "change": 0.0805, "scores": {"ours": [0.006, 0.41], "cfld": [0.148, -2.03], "pcdms": [0.125, -2.08], "pcdms_simple": [0.018, -1.96], "leffa": [0.284, -1.94], "flux_text": [0.073, 0.58], "flux_ref": [0.033, 0.19], "qwen_text": [0.072, 0.94], "qwen_ref": [0.014, 0.28]}}, {"i": 29, "id": "000000434765", "sheet": 29, "change": 0.0379, "scores": {"ours": [0.011, 0.41], "cfld": [0.03, -1.89], "pcdms": [0.022, -2.0], "pcdms_simple": [0.09, -1.28], "leffa": [0.015, -1.89], "flux_text": [0.063, 0.66], "flux_ref": [0.018, 0.87], "qwen_text": [0.037, 0.09], "qwen_ref": [0.011, 0.85]}}]}, "deepfashion": {"label": "DeepFashion 8,570", "dir": "df", "cols": 5, "rows": 3, "ar": 0.6875, "labels": [["Dist", 3], ["LPIPS", 3], ["DreamSim", 3], ["ID-Sim", 3]], "intro": "<p>30 random pairs from the 8,570-pair DeepFashion test set. The target is another photo of the same person in the same clothes (Ground truth).</p><ul><li><b>Dist</b> \u2193 how far the pose found in the result is from the target pose, as a fraction of the image size</li><li><b>LPIPS</b> \u2193 how different the result looks from the ground truth</li><li><b>DreamSim</b> \u2193 how different the result looks from the ground truth, as people would judge it</li><li><b>ID-Sim</b> \u2193 how far the person and clothes drift from the source. The unedited source scores 0, so read it together with Dist.</li></ul>", "panels": [{"kind": "source", "label": "Source", "key": ""}, {"kind": "method", "label": "Ours", "key": "ours", "ours": true}, {"kind": "method", "label": "CFLD", "key": "cfld", "ours": false}, {"kind": "method", "label": "PCDMs", "key": "pcdms", "ours": false}, {"kind": "method", "label": "PCDMs (stage 2)", "key": "pcdms-simple", "ours": false}, {"kind": "pose", "label": "Target pose (annotation)", "key": ""}, {"kind": "method", "label": "Leffa", "key": "leffa", "ours": false}, {"kind": "iuv", "label": "Target IUV (Leffa's input)", "key": ""}, {"kind": "target", "label": "Ground truth", "key": ""}, {"kind": "method", "label": "FLUX.2 Klein, text", "key": "flux2-klein-4b_text", "ours": false}, {"kind": "method", "label": "FLUX.2 Klein, text + pose", "key": "flux2-klein-4b_refmap", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text", "key": "qwen-image-2.1_text", "ours": false}, {"kind": "method", "label": "Qwen-Image-2.1, text + pose", "key": "qwen-image-2.1_refmap", "ours": false}], "cases": [{"i": 0, "id": "WOMEN_Sweaters_id_00007112_02_1_front_to_WOMEN_Sweaters_id_00007112_02_2_side", "sheet": 0, "change": 0.1187, "scores": {"ours": [0.017, 0.268, 0.066, 0.108], "cfld": [0.016, 0.216, 0.087, 0.165], "pcdms": [0.017, 0.198, 0.062, 0.146], "pcdms-simple": [0.015, 0.21, 0.076, 0.164], "leffa": [0.028, 0.173, 0.068, 0.155], "flux2-klein-4b_text": [0.177, 0.581, 0.202, 0.056], "flux2-klein-4b_refmap": [0.072, 0.408, 0.108, 0.094], "qwen-image-2.1_text": [0.162, 0.539, 0.168, 0.044], "qwen-image-2.1_refmap": [0.066, 0.344, 0.096, 0.106]}}, {"i": 1, "id": "WOMEN_Tees_Tanks_id_00005840_09_7_additional_to_WOMEN_Tees_Tanks_id_00005840_09_1_front", "sheet": 1, "change": 0.3875, "scores": {"ours": [0.018, 0.235, 0.085, 0.103], "cfld": [0.02, 0.175, 0.058, 0.263], "pcdms": [0.022, 0.183, 0.063, 0.213], "pcdms-simple": [0.021, 0.231, 0.08, 0.161], "leffa": [0.021, 0.153, 0.044, 0.073], "flux2-klein-4b_text": [0.077, 0.372, 0.091, 0.059], "flux2-klein-4b_refmap": [0.035, 0.262, 0.088, 0.055], "qwen-image-2.1_text": [0.094, 0.41, 0.097, 0.07], "qwen-image-2.1_refmap": [0.022, 0.232, 0.081, 0.08]}}, {"i": 2, "id": "WOMEN_Sweatshirts_Hoodies_id_00000332_01_3_back_to_WOMEN_Sweatshirts_Hoodies_id_00000332_01_1_front", "sheet": 2, "change": 0.2821, "scores": {"ours": [0.014, 0.324, 0.287, 0.14], "cfld": [0.012, 0.306, 0.324, 0.274], "pcdms": [0.012, 0.276, 0.23, 0.458], "pcdms-simple": [0.019, 0.317, 0.258, 0.073], "leffa": [0.015, 0.319, 0.274, 0.26], "flux2-klein-4b_text": [0.047, 0.416, 0.271, 0.131], "flux2-klein-4b_refmap": [0.022, 0.329, 0.276, 0.119], "qwen-image-2.1_text": [0.051, 0.383, 0.275, 0.147], "qwen-image-2.1_refmap": [0.018, 0.299, 0.27, 0.086]}}, {"i": 3, "id": "MEN_Suiting_id_00000932_01_2_side_to_MEN_Suiting_id_00000932_01_1_front", "sheet": 3, "change": 0.235, "scores": {"ours": [0.013, 0.183, 0.051, 0.09], "cfld": [0.012, 0.331, 0.208, 0.418], "pcdms": [0.013, 0.295, 0.155, 0.203], "pcdms-simple": [0.024, 0.74, 0.466, 0.511], "leffa": [0.012, 0.279, 0.155, 0.194], "flux2-klein-4b_text": [0.035, 0.335, 0.071, 0.084], "flux2-klein-4b_refmap": [0.016, 0.245, 0.108, 0.11], "qwen-image-2.1_text": [0.05, 0.467, 0.081, 0.15], "qwen-image-2.1_refmap": [0.01, 0.227, 0.071, 0.128]}}, {"i": 4, "id": "WOMEN_Sweaters_id_00000014_01_2_side_to_WOMEN_Sweaters_id_00000014_01_1_front", "sheet": 4, "change": 0.1136, "scores": {"ours": [0.009, 0.336, 0.078, 0.054], "cfld": [0.012, 0.333, 0.133, 0.353], "pcdms": [0.015, 0.321, 0.08, 0.106], "pcdms-simple": [0.018, 0.311, 0.073, 0.103], "leffa": [0.023, 0.283, 0.071, 0.081], "flux2-klein-4b_text": [0.092, 0.414, 0.094, 0.06], "flux2-klein-4b_refmap": [0.033, 0.379, 0.078, 0.045], "qwen-image-2.1_text": [0.142, 0.505, 0.071, 0.067], "qwen-image-2.1_refmap": [0.043, 0.343, 0.065, 0.046]}}, {"i": 5, "id": "WOMEN_Blouses_Shirts_id_00007505_04_4_full_to_WOMEN_Blouses_Shirts_id_00007505_04_2_side", "sheet": 5, "change": 0.1699, "scores": {"ours": [0.013, 0.367, 0.087, 0.121], "cfld": [0.016, 0.213, 0.067, 0.146], "pcdms": [0.016, 0.204, 0.082, 0.092], "pcdms-simple": [0.024, 0.246, 0.131, 0.256], "leffa": [0.01, 0.158, 0.041, 0.126], "flux2-klein-4b_text": [0.158, 0.561, 0.219, 0.034], "flux2-klein-4b_refmap": [0.131, 0.535, 0.201, 0.058], "qwen-image-2.1_text": [0.172, 0.567, 0.243, 0.028], "qwen-image-2.1_refmap": [0.052, 0.349, 0.097, 0.071]}}, {"i": 6, "id": "WOMEN_Blouses_Shirts_id_00004272_01_1_front_to_WOMEN_Blouses_Shirts_id_00004272_01_3_back", "sheet": 6, "change": 0.3357, "scores": {"ours": [0.014, 0.318, 0.157, 0.105], "cfld": [0.014, 0.266, 0.091, 0.407], "pcdms": [0.019, 0.226, 0.06, 0.227], "pcdms-simple": [0.014, 0.313, 0.139, 0.214], "leffa": [0.014, 0.146, 0.033, 0.16], "flux2-klein-4b_text": [0.062, 0.393, 0.157, 0.068], "flux2-klein-4b_refmap": [0.028, 0.273, 0.098, 0.166], "qwen-image-2.1_text": [0.105, 0.372, 0.084, 0.129], "qwen-image-2.1_refmap": [0.016, 0.255, 0.082, 0.158]}}, {"i": 7, "id": "MEN_Sweatshirts_Hoodies_id_00004332_04_7_additional_to_MEN_Sweatshirts_Hoodies_id_00004332_04_1_front", "sheet": 7, "change": 0.5331, "scores": {"ours": [0.022, 0.533, 0.388, 0.12], "cfld": [0.531, 0.212, 0.131, 0.256], "pcdms": [0.527, 0.142, 0.035, 0.251], "pcdms-simple": [0.038, 0.515, 0.409, 0.436], "leffa": [0.537, 0.194, 0.051, 0.287], "flux2-klein-4b_text": [0.144, 0.576, 0.386, 0.199], "flux2-klein-4b_refmap": [0.082, 0.521, 0.378, 0.175], "qwen-image-2.1_text": [0.153, 0.623, 0.434, 0.215], "qwen-image-2.1_refmap": [0.034, 0.487, 0.386, 0.166]}}, {"i": 8, "id": "WOMEN_Blouses_Shirts_id_00004272_01_1_front_to_WOMEN_Blouses_Shirts_id_00004272_01_4_full", "sheet": 8, "change": 0.1573, "scores": {"ours": [0.009, 0.107, 0.063, 0.082], "cfld": [0.008, 0.12, 0.132, 0.264], "pcdms": [0.01, 0.074, 0.073, 0.145], "pcdms-simple": [0.009, 0.099, 0.077, 0.152], "leffa": [0.011, 0.077, 0.042, 0.091], "flux2-klein-4b_text": [0.203, 0.503, 0.155, 0.027], "flux2-klein-4b_refmap": [0.022, 0.156, 0.075, 0.053], "qwen-image-2.1_text": [0.117, 0.39, 0.115, 0.028], "qwen-image-2.1_refmap": [0.009, 0.084, 0.052, 0.068]}}, {"i": 9, "id": "WOMEN_Blouses_Shirts_id_00002336_04_1_front_to_WOMEN_Blouses_Shirts_id_00002336_04_7_additional", "sheet": 9, "change": 0.0399, "scores": {"ours": [0.01, 0.121, 0.086, 0.126], "cfld": [0.014, 0.113, 0.09, 0.277], "pcdms": [0.044, 0.105, 0.067, 0.179], "pcdms-simple": [0.018, 0.124, 0.094, 0.234], "leffa": [0.008, 0.077, 0.056, 0.096], "flux2-klein-4b_text": [0.043, 0.245, 0.125, 0.057], "flux2-klein-4b_refmap": [0.028, 0.193, 0.118, 0.069], "qwen-image-2.1_text": [0.042, 0.226, 0.124, 0.042], "qwen-image-2.1_refmap": [0.01, 0.088, 0.049, 0.05]}}, {"i": 10, "id": "WOMEN_Dresses_id_00002348_04_2_side_to_WOMEN_Dresses_id_00002348_04_4_full", "sheet": 10, "change": 0.2162, "scores": {"ours": [0.011, 0.251, 0.136, 0.369], "cfld": [0.006, 0.126, 0.113, 0.16], "pcdms": [0.01, 0.124, 0.084, 0.378], "pcdms-simple": [0.005, 0.313, 0.293, 0.511], "leffa": [0.007, 0.135, 0.105, 0.377], "flux2-klein-4b_text": [0.184, 0.542, 0.287, 0.074], "flux2-klein-4b_refmap": [0.023, 0.246, 0.17, 0.357], "qwen-image-2.1_text": [0.108, 0.376, 0.216, 0.136], "qwen-image-2.1_refmap": [0.02, 0.236, 0.174, 0.275]}}, {"i": 11, "id": "MEN_Tees_Tanks_id_00000166_02_7_additional_to_MEN_Tees_Tanks_id_00000166_02_1_front", "sheet": 11, "change": 0.3175, "scores": {"ours": [0.012, 0.275, 0.077, 0.159], "cfld": [0.009, 0.286, 0.128, 0.531], "pcdms": [0.009, 0.283, 0.115, 0.244], "pcdms-simple": [0.012, 0.318, 0.095, 0.202], "leffa": [0.011, 0.314, 0.073, 0.245], "flux2-klein-4b_text": [0.128, 0.545, 0.111, 0.138], "flux2-klein-4b_refmap": [0.04, 0.342, 0.084, 0.175], "qwen-image-2.1_text": [0.098, 0.481, 0.085, 0.164], "qwen-image-2.1_refmap": [0.015, 0.297, 0.069, 0.172]}}, {"i": 12, "id": "WOMEN_Dresses_id_00005448_06_4_full_to_WOMEN_Dresses_id_00005448_06_1_front", "sheet": 12, "change": 0.1734, "scores": {"ours": [0.014, 0.374, 0.419, 0.136], "cfld": [0.02, 0.211, 0.089, 0.477], "pcdms": [0.019, 0.209, 0.106, 0.415], "pcdms-simple": [0.044, 0.318, 0.372, 0.245], "leffa": [0.024, 0.169, 0.067, 0.446], "flux2-klein-4b_text": [0.177, 0.498, 0.388, 0.075], "flux2-klein-4b_refmap": [0.121, 0.458, 0.413, 0.083], "qwen-image-2.1_text": [0.188, 0.498, 0.398, 0.094], "qwen-image-2.1_refmap": [0.094, 0.408, 0.4, 0.089]}}, {"i": 13, "id": "WOMEN_Cardigans_id_00002041_02_3_back_to_WOMEN_Cardigans_id_00002041_02_1_front", "sheet": 13, "change": 0.1549, "scores": {"ours": [0.013, 0.264, 0.165, 0.067], "cfld": [0.013, 0.231, 0.159, 0.251], "pcdms": [0.019, 0.256, 0.091, 0.252], "pcdms-simple": [0.06, 0.443, 0.511, 0.425], "leffa": [0.02, 0.2, 0.102, 0.186], "flux2-klein-4b_text": [0.134, 0.461, 0.293, 0.057], "flux2-klein-4b_refmap": [0.083, 0.344, 0.206, 0.077], "qwen-image-2.1_text": [0.098, 0.445, 0.223, 0.083], "qwen-image-2.1_refmap": [0.027, 0.286, 0.169, 0.126]}}, {"i": 14, "id": "WOMEN_Dresses_id_00002232_02_7_additional_to_WOMEN_Dresses_id_00002232_02_1_front", "sheet": 14, "change": 0.2011, "scores": {"ours": [0.009, 0.211, 0.106, 0.21], "cfld": [0.008, 0.227, 0.257, 0.54], "pcdms": [0.012, 0.208, 0.13, 0.311], "pcdms-simple": [0.01, 0.251, 0.205, 0.455], "leffa": [0.014, 0.179, 0.09, 0.209], "flux2-klein-4b_text": [0.03, 0.252, 0.132, 0.11], "flux2-klein-4b_refmap": [0.015, 0.226, 0.139, 0.15], "qwen-image-2.1_text": [0.028, 0.247, 0.129, 0.122], "qwen-image-2.1_refmap": [0.016, 0.21, 0.11, 0.072]}}, {"i": 15, "id": "WOMEN_Dresses_id_00004594_02_2_side_to_WOMEN_Dresses_id_00004594_02_1_front", "sheet": 15, "change": 0.2877, "scores": {"ours": [0.02, 0.365, 0.1, 0.109], "cfld": [0.014, 0.331, 0.14, 0.17], "pcdms": [0.018, 0.295, 0.093, 0.136], "pcdms-simple": [0.018, 0.35, 0.151, 0.169], "leffa": [0.035, 0.303, 0.089, 0.133], "flux2-klein-4b_text": [0.244, 0.665, 0.199, 0.068], "flux2-klein-4b_refmap": [0.076, 0.353, 0.105, 0.213], "qwen-image-2.1_text": [0.222, 0.635, 0.193, 0.085], "qwen-image-2.1_refmap": [0.032, 0.317, 0.116, 0.074]}}, {"i": 16, "id": "WOMEN_Dresses_id_00003670_08_7_additional_to_WOMEN_Dresses_id_00003670_08_1_front", "sheet": 16, "change": 0.2693, "scores": {"ours": [0.008, 0.139, 0.073, 0.268], "cfld": [0.007, 0.089, 0.045, 0.271], "pcdms": [0.007, 0.082, 0.045, 0.281], "pcdms-simple": [0.007, 0.15, 0.085, 0.359], "leffa": [0.01, 0.125, 0.054, 0.187], "flux2-klein-4b_text": [0.147, 0.436, 0.097, 0.187], "flux2-klein-4b_refmap": [0.017, 0.162, 0.064, 0.316], "qwen-image-2.1_text": [0.141, 0.425, 0.091, 0.308], "qwen-image-2.1_refmap": [0.009, 0.135, 0.065, 0.323]}}, {"i": 17, "id": "WOMEN_Tees_Tanks_id_00002886_04_7_additional_to_WOMEN_Tees_Tanks_id_00002886_04_3_back", "sheet": 17, "change": 0.2718, "scores": {"ours": [0.012, 0.264, 0.187, 0.334], "cfld": [0.017, 0.217, 0.133, 0.416], "pcdms": [0.016, 0.203, 0.12, 0.305], "pcdms-simple": [0.021, 0.291, 0.218, 0.403], "leffa": [0.018, 0.165, 0.119, 0.307], "flux2-klein-4b_text": [0.188, 0.422, 0.303, 0.262], "flux2-klein-4b_refmap": [0.151, 0.412, 0.319, 0.235], "qwen-image-2.1_text": [0.19, 0.461, 0.313, 0.22], "qwen-image-2.1_refmap": [0.024, 0.273, 0.196, 0.13]}}, {"i": 18, "id": "WOMEN_Sweaters_id_00005272_07_2_side_to_WOMEN_Sweaters_id_00005272_07_1_front", "sheet": 18, "change": 0.2741, "scores": {"ours": [0.014, 0.349, 0.236, 0.211], "cfld": [0.013, 0.361, 0.201, 0.444], "pcdms": [0.02, 0.324, 0.147, 0.207], "pcdms-simple": [0.015, 0.336, 0.163, 0.432], "leffa": [0.023, 0.494, 0.264, 0.284], "flux2-klein-4b_text": [0.117, 0.676, 0.276, 0.25], "flux2-klein-4b_refmap": [0.031, 0.433, 0.254, 0.194], "qwen-image-2.1_text": [0.042, 0.456, 0.264, 0.278], "qwen-image-2.1_refmap": [0.02, 0.374, 0.226, 0.222]}}, {"i": 19, "id": "WOMEN_Tees_Tanks_id_00007344_02_7_additional_to_WOMEN_Tees_Tanks_id_00007344_02_4_full", "sheet": 19, "change": 0.357, "scores": {"ours": [0.013, 0.283, 0.14, 0.177], "cfld": [0.023, 0.179, 0.055, 0.234], "pcdms": [0.017, 0.235, 0.076, 0.219], "pcdms-simple": [0.021, 0.298, 0.213, 0.548], "leffa": [0.022, 0.281, 0.073, 0.245], "flux2-klein-4b_text": [0.035, 0.337, 0.109, 0.107], "flux2-klein-4b_refmap": [0.023, 0.277, 0.105, 0.101], "qwen-image-2.1_text": [0.064, 0.411, 0.105, 0.19], "qwen-image-2.1_refmap": [0.02, 0.21, 0.076, 0.108]}}, {"i": 20, "id": "WOMEN_Cardigans_id_00001627_10_1_front_to_WOMEN_Cardigans_id_00001627_10_3_back", "sheet": 20, "change": 0.2875, "scores": {"ours": [0.015, 0.27, 0.12, 0.167], "cfld": [0.026, 0.201, 0.081, 0.311], "pcdms": [0.023, 0.154, 0.06, 0.233], "pcdms-simple": [0.025, 0.26, 0.185, 0.36], "leffa": [0.033, 0.155, 0.037, 0.187], "flux2-klein-4b_text": [0.046, 0.24, 0.087, 0.159], "flux2-klein-4b_refmap": [0.037, 0.22, 0.102, 0.172], "qwen-image-2.1_text": [0.056, 0.375, 0.126, 0.233], "qwen-image-2.1_refmap": [0.027, 0.231, 0.135, 0.227]}}, {"i": 21, "id": "WOMEN_Tees_Tanks_id_00004165_02_1_front_to_WOMEN_Tees_Tanks_id_00004165_02_7_additional", "sheet": 21, "change": 0.1665, "scores": {"ours": [0.011, 0.195, 0.082, 0.072], "cfld": [0.027, 0.177, 0.081, 0.164], "pcdms": [0.014, 0.152, 0.054, 0.088], "pcdms-simple": [0.02, 0.185, 0.094, 0.069], "leffa": [0.026, 0.128, 0.032, 0.117], "flux2-klein-4b_text": [0.092, 0.389, 0.125, 0.065], "flux2-klein-4b_refmap": [0.034, 0.244, 0.069, 0.086], "qwen-image-2.1_text": [0.07, 0.336, 0.074, 0.065], "qwen-image-2.1_refmap": [0.025, 0.151, 0.048, 0.073]}}, {"i": 22, "id": "WOMEN_Blouses_Shirts_id_00005841_02_2_side_to_WOMEN_Blouses_Shirts_id_00005841_02_3_back", "sheet": 22, "change": 0.1457, "scores": {"ours": [0.014, 0.275, 0.077, 0.093], "cfld": [0.016, 0.244, 0.079, 0.101], "pcdms": [0.023, 0.249, 0.066, 0.16], "pcdms-simple": [0.018, 0.4, 0.149, 0.167], "leffa": [0.029, 0.191, 0.038, 0.079], "flux2-klein-4b_text": [0.073, 0.493, 0.147, 0.119], "flux2-klein-4b_refmap": [0.026, 0.315, 0.107, 0.085], "qwen-image-2.1_text": [0.111, 0.395, 0.113, 0.079], "qwen-image-2.1_refmap": [0.038, 0.284, 0.126, 0.093]}}, {"i": 23, "id": "WOMEN_Tees_Tanks_id_00005362_01_7_additional_to_WOMEN_Tees_Tanks_id_00005362_01_2_side", "sheet": 23, "change": 0.3005, "scores": {"ours": [0.015, 0.275, 0.318, 0.173], "cfld": [0.013, 0.178, 0.219, 0.405], "pcdms": [0.015, 0.183, 0.199, 0.26], "pcdms-simple": [0.022, 0.247, 0.23, 0.461], "leffa": [0.014, 0.122, 0.102, 0.446], "flux2-klein-4b_text": [0.098, 0.445, 0.451, 0.046], "flux2-klein-4b_refmap": [0.082, 0.421, 0.45, 0.041], "qwen-image-2.1_text": [0.091, 0.423, 0.434, 0.027], "qwen-image-2.1_refmap": [0.184, 0.275, 0.322, 0.052]}}, {"i": 24, "id": "WOMEN_Tees_Tanks_id_00006171_02_2_side_to_WOMEN_Tees_Tanks_id_00006171_02_1_front", "sheet": 24, "change": 0.2049, "scores": {"ours": [0.009, 0.183, 0.049, 0.15], "cfld": [0.014, 0.19, 0.104, 0.268], "pcdms": [0.014, 0.201, 0.069, 0.161], "pcdms-simple": [0.017, 0.242, 0.081, 0.183], "leffa": [0.017, 0.181, 0.066, 0.143], "flux2-klein-4b_text": [0.039, 0.322, 0.05, 0.142], "flux2-klein-4b_refmap": [0.018, 0.2, 0.057, 0.158], "qwen-image-2.1_text": [0.059, 0.367, 0.07, 0.119], "qwen-image-2.1_refmap": [0.014, 0.197, 0.047, 0.079]}}, {"i": 25, "id": "WOMEN_Tees_Tanks_id_00005308_03_4_full_to_WOMEN_Tees_Tanks_id_00005308_03_1_front", "sheet": 25, "change": 0.061, "scores": {"ours": [0.011, 0.214, 0.108, 0.211], "cfld": [0.018, 0.273, 0.158, 0.508], "pcdms": [0.017, 0.164, 0.053, 0.105], "pcdms-simple": [0.014, 0.298, 0.27, 0.351], "leffa": [0.013, 0.161, 0.061, 0.101], "flux2-klein-4b_text": [0.036, 0.237, 0.088, 0.171], "flux2-klein-4b_refmap": [0.021, 0.216, 0.092, 0.158], "qwen-image-2.1_text": [0.048, 0.301, 0.069, 0.075], "qwen-image-2.1_refmap": [0.013, 0.166, 0.076, 0.11]}}, {"i": 26, "id": "WOMEN_Tees_Tanks_id_00001620_01_1_front_to_WOMEN_Tees_Tanks_id_00001620_01_2_side", "sheet": 26, "change": 0.2418, "scores": {"ours": [0.017, 0.344, 0.138, 0.054], "cfld": [0.015, 0.223, 0.164, 0.572], "pcdms": [0.012, 0.203, 0.093, 0.262], "pcdms-simple": [0.015, 0.284, 0.095, 0.169], "leffa": [0.019, 0.159, 0.095, 0.191], "flux2-klein-4b_text": [0.226, 0.554, 0.254, 0.048], "flux2-klein-4b_refmap": [0.061, 0.442, 0.214, 0.039], "qwen-image-2.1_text": [0.181, 0.558, 0.249, 0.031], "qwen-image-2.1_refmap": [0.026, 0.279, 0.152, 0.043]}}, {"i": 27, "id": "MEN_Jackets_Vests_id_00007247_01_3_back_to_MEN_Jackets_Vests_id_00007247_01_2_side", "sheet": 27, "change": 0.3941, "scores": {"ours": [0.022, 0.268, 0.124, 0.325], "cfld": [0.022, 0.192, 0.098, 0.328], "pcdms": [0.017, 0.239, 0.084, 0.311], "pcdms-simple": [0.024, 0.714, 0.444, 0.543], "leffa": [0.031, 0.219, 0.082, 0.36], "flux2-klein-4b_text": [0.154, 0.556, 0.201, 0.2], "flux2-klein-4b_refmap": [0.043, 0.313, 0.158, 0.214], "qwen-image-2.1_text": [0.118, 0.445, 0.157, 0.306], "qwen-image-2.1_refmap": [0.033, 0.201, 0.077, 0.296]}}, {"i": 28, "id": "WOMEN_Jackets_Coats_id_00004902_02_2_side_to_WOMEN_Jackets_Coats_id_00004902_02_7_additional", "sheet": 28, "change": 0.1778, "scores": {"ours": [0.01, 0.141, 0.083, 0.095], "cfld": [0.011, 0.102, 0.06, 0.173], "pcdms": [0.011, 0.102, 0.05, 0.088], "pcdms-simple": [0.012, 0.307, 0.239, 0.259], "leffa": [0.009, 0.076, 0.04, 0.107], "flux2-klein-4b_text": [0.163, 0.434, 0.166, 0.094], "flux2-klein-4b_refmap": [0.015, 0.144, 0.086, 0.092], "qwen-image-2.1_text": [0.153, 0.357, 0.105, 0.132], "qwen-image-2.1_refmap": [0.013, 0.105, 0.057, 0.084]}}, {"i": 29, "id": "WOMEN_Dresses_id_00001759_04_3_back_to_WOMEN_Dresses_id_00001759_04_1_front", "sheet": 29, "change": 0.2804, "scores": {"ours": [0.012, 0.196, 0.144, 0.207], "cfld": [0.015, 0.161, 0.113, 0.281], "pcdms": [0.015, 0.141, 0.083, 0.259], "pcdms-simple": [0.012, 0.181, 0.1, 0.104], "leffa": [0.015, 0.115, 0.071, 0.15], "flux2-klein-4b_text": [0.082, 0.424, 0.143, 0.194], "flux2-klein-4b_refmap": [0.021, 0.212, 0.128, 0.177], "qwen-image-2.1_text": [0.08, 0.396, 0.11, 0.182], "qwen-image-2.1_refmap": [0.016, 0.152, 0.083, 0.095]}}]}};
+let S = null, POSE = 0, IUV = -1;
+const pos = p => `${(p % S.cols) / (S.cols - 1) * 100}% ${Math.floor(p / S.cols) / (S.rows - 1) * 100}%`;
+const host = document.getElementById("cases");
+const toggle = document.getElementById("overlay");
+const order = document.getElementById("order");
+const zoom = document.getElementById("zoom");
+const esc = s => s.replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+const lazy = new IntersectionObserver(entries => entries.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.querySelectorAll("[data-bg]").forEach(load);
+  lazy.unobserve(e.target);
+}), { rootMargin: "1400px" });
+function load(el) { el.style.backgroundImage = `url(${el.dataset.bg})`; }
+function tile(c, i, p) {
+  const src = `${S.dir}/case_${c.sheet}.jpg`;
+  const ov = (p.kind === "method" || p.kind === "target") ? `<span class="ov" data-bg="${src}" style="background-position:${pos(POSE)}"${toggle.checked ? "" : " hidden"}></span>` : "";
+  const s = c.scores[p.key];
+  // A caption wraps between numbers, never inside one (nor at the hyphen of ID-Sim).
+  let line = s ? `<span>${S.labels.map(([l, d], j) => `<span class="n">${l} ${s[j].toFixed(d)}</span>`).join(" · ")}</span>` : "";
+  if (p.kind === "pose" && IUV >= 0) line = `<button class="swap" type="button" aria-pressed="false">Show IUV</button>`;
+  return `<figure class="${p.ours ? "ours" : ""}"><button class="tile" type="button" aria-label="Enlarge ${p.label}" data-bg="${src}" data-label="${p.label}" data-pos="${pos(i)}" style="background-position:${pos(i)}">${ov}${ov && ENH.tag}</button>
+    <figcaption><b>${p.label}</b>${line}</figcaption></figure>`;
+}
+function render(list) {
+  host.innerHTML = list.map(c => `<article class="case"><h2>${c.id} · requested change ${c.change.toFixed(3)}</h2>
+    <div class="row-label">Input</div><div class="row">${S.panels.map((p, i) => ["source", "pose"].includes(p.kind) ? tile(c, i, p) : "").join("")}</div>
+    <div class="row-label">Results</div><div class="row">${S.panels.map((p, i) => p.kind === "target" ? tile(c, i, p) : "").join("")}${S.panels.map((p, i) => p.kind === "method" ? tile(c, i, p) : "").join("")}</div></article>`).join("");
+  lazy.disconnect();
+  host.querySelectorAll(".case").forEach(c => lazy.observe(c));
+}
+const orders = {
+  drawn: (p, q) => p.i - q.i,
+  change: (p, q) => q.change - p.change,
+  ours: (p, q) => q.scores[S.panels.find(x => x.ours).key][0] - p.scores[S.panels.find(x => x.ours).key][0],
+};
+function show(name) {
+  S = SETS[name];
+  POSE = S.panels.findIndex(p => p.kind === "pose");
+  IUV = S.panels.findIndex(p => p.kind === "iuv");
+  document.documentElement.style.setProperty("--cols", S.cols);
+  document.documentElement.style.setProperty("--rows", S.rows);
+  document.documentElement.style.setProperty("--ar", S.ar);
+  document.getElementById("intro").innerHTML = S.intro;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.set === name));
+  order.value = "drawn";
+  render([...S.cases].sort(orders.drawn));
+}
+const fromHash = () => SETS[location.hash.slice(1)] ? location.hash.slice(1) : Object.keys(SETS)[0];
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) { location.hash = b.dataset.set; show(b.dataset.set); }
+});
+window.addEventListener("hashchange", () => show(fromHash()));
+order.addEventListener("change", e => render([...S.cases].sort(orders[e.target.value])));
+toggle.addEventListener("change", () => {
+  document.querySelectorAll(".case .ov").forEach(o => { o.hidden = !toggle.checked; });
+  if (!zoom.hidden) open(cur);
+});
+host.addEventListener("click", e => {
+  const sw = e.target.closest(".swap");
+  if (sw) {
+    const fig = sw.closest("figure"), t = fig.querySelector(".tile"), b = fig.querySelector("figcaption b");
+    const on = sw.getAttribute("aria-pressed") !== "true";
+    const p = S.panels[on ? IUV : POSE], i = on ? IUV : POSE;
+    t.style.backgroundPosition = t.dataset.pos = pos(i);
+    t.dataset.label = p.label; t.setAttribute("aria-label", `Enlarge ${p.label}`);
+    b.textContent = p.label;
+    sw.setAttribute("aria-pressed", on); sw.textContent = on ? "Show skeleton" : "Show IUV";
+    return;
+  }
+  const t = e.target.closest(".tile");
+  if (!t) return;
+  open(t);
+});
+// Enlarged view: ← → (or a swipe) steps through every image on the page in reading order, across cases.
+const zTile = zoom.querySelector(".tile"), zCap = zoom.querySelector("figcaption");
+let cur = null, x0 = null;
+function open(t) {
+  cur = t;
+  const tiles = [...host.querySelectorAll(".tile")], k = tiles.indexOf(t);
+  const card = t.closest(".case"), cards = [...host.querySelectorAll(".case")];
+  const ov = t.querySelector(".ov:not([hidden])"), score = t.closest("figure").querySelector("figcaption span");
+  zTile.className = t.classList.contains("env") ? "tile env" : "tile";
+  zTile.style.backgroundImage = `url(${t.dataset.bg})`;
+  zTile.style.backgroundPosition = t.dataset.pos;
+  zTile.innerHTML = ov ? `<span class="ov" style="background-image:url(${ov.dataset.bg});background-position:${ov.style.backgroundPosition}"></span>${ENH.tag}` : "";
+  zCap.innerHTML = `<b>${esc(t.dataset.label)}</b>${score ? `<span>${esc(score.textContent)}</span>` : ""}
+    <small>Case ${cards.indexOf(card) + 1} of ${cards.length} · ${esc((card.querySelector(".instr") || card.querySelector("h2")).textContent)}</small>`;
+  zoom.querySelector(".prev").disabled = k <= 0;
+  zoom.querySelector(".next").disabled = k >= tiles.length - 1;
+  if (zoom.hidden) { zoom.hidden = false; zoom.focus(); }
+}
+function step(d) {
+  const tiles = [...host.querySelectorAll(".tile")], t = tiles[tiles.indexOf(cur) + d];
+  if (t) open(t);
+}
+// Closing hands focus back to the last image shown, which also scrolls the page to it.
+function close() { zoom.hidden = true; if (cur) cur.focus(); }
+zoom.addEventListener("click", e => {
+  const b = e.target.closest(".nav");
+  if (!b) close(); else if (!b.disabled) step(b.classList.contains("next") ? 1 : -1);
+});
+zoom.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+zoom.addEventListener("touchend", e => {
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 40) { e.preventDefault(); step(dx < 0 ? 1 : -1); }
+});
+function zoomKey(e) {
+  if (e.key === "Escape") close();
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") step(e.key === "ArrowRight" ? 1 : -1);
+  else return false;
+  e.preventDefault();
+  return true;
+}
+document.addEventListener("keydown", e => {
+  if (!zoom.hidden && zoomKey(e)) return;
+  if ((e.key === "o" || e.key === "O") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input[type=text], textarea, select, [contenteditable]")) {
+    e.preventDefault(); ENH.key();
+  }
+});
+show(fromHash());
+</script>
+<script>ENH.init();</script>
+<script>
+// --n = the most tiles in any row; a row whose 2:1 tiles would not fit at two columns each keeps them at one.
+(() => {
+  const host = document.getElementById("cases");
+  let queued = false;
+  function fit() {
+    queued = false;
+    const rows = [...host.querySelectorAll(".row")];
+    const n = Math.max(0, ...rows.map(r => r.children.length));
+    if (!n) return;
+    document.documentElement.style.setProperty("--n", n);
+    for (const r of rows) {
+      const units = [...r.children].reduce((s, f) => s + (f.classList.contains("wide") ? 2 : 1), 0);
+      r.classList.toggle("squeeze", units > n);
+    }
+  }
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(fit); } })
+    .observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  fit();
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libertinus+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style id="main-theme">
+/* Same look as the main page: white, Libertinus Sans, one blue accent, light only. */
+:root, :root:not([data-theme="light"]), :root[data-theme="dark"] {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #ffffff; --fg: #1a1a1a; --muted: #5f6368; --line: #e2e2e2;
+  --ours: #1a5fb4; --on-ours: #ffffff; --accent: #1a5fb4;
+  --stage: #ffffff; --on-stage: #1a1a1a;
+  --sans: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+  --display: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif;
+}
+html body { background: #fff; color: #1a1a1a; font-family: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; font-size: 17px; }
+h1 { font-weight: 700; }
+a { color: #1a5fb4; text-decoration: none; } a:hover { text-decoration: underline; }
+.col.ours h2 { color: #1a5fb4; font-weight: 700; }
+#a-load { background: #1a1a1a; font-family: "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; }
+</style>
+<style>
+#to-top { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 15; min-height: 44px; padding: 0 18px; border: 1px solid #bbb; border-radius: 999px; background: #fff; color: #1a1a1a; font: 16px "Libertinus Sans", "Helvetica Neue", Arial, sans-serif; cursor: pointer; }
+#to-top:hover { background: #f5f5f5; }
+#to-top[hidden] { display: none; }
+#a-load { right: auto !important; left: 16px; }
+</style>
+<button type="button" id="to-top" hidden>↑ Back to top</button>
+<script>{
+  const b = document.getElementById("to-top"), upd = () => { b.hidden = scrollY < 400; };
+  addEventListener("scroll", upd, { passive: true }); upd();
+  b.addEventListener("click", () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+}</script>
+</body></html>
