@@ -28,7 +28,7 @@ header { text-align: center; padding-top: 48px; }
 nav { position: sticky; top: 0; z-index: 10; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); background: #fff; border-bottom: 1px solid var(--rule); }
 nav > div { max-width: 960px; min-height: 56px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 nav a { color: var(--ink); padding: 8px 0; white-space: nowrap; }
-nav .brand { font-weight: 700; font-size: 20px; }
+nav .brand { font-weight: 700; font-size: 20px; opacity: 0; visibility: hidden; }
 nav .brand:hover { text-decoration: none; }
 nav .toc { display: flex; gap: 24px; font-size: 17px; }
 nav .toc a:hover { color: var(--link); text-decoration: none; }
@@ -200,6 +200,17 @@ footer { font-size: 13px; color: var(--soft); margin-top: 32px; }
 <script>
 {
 const $ = id => document.getElementById(id);
+/* the title in the navigation bar fades in once the page title has scrolled under the bar */
+const brand = document.querySelector("nav .brand"), bar = document.querySelector("nav"), title = document.querySelector("h1");
+function fade() {
+  const o = Math.min(1, Math.max(0, (bar.getBoundingClientRect().bottom - title.getBoundingClientRect().bottom) / 80));
+  brand.style.opacity = o;
+  brand.style.visibility = o ? "visible" : "hidden";
+}
+addEventListener("scroll", fade, { passive: true });
+addEventListener("resize", fade);
+fade();
+
 const url = p => (window.IMG && window.IMG[p]) || p;
 
 /* still-image galleries */
