@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/judge-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Libertinus+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Libertinus+Sans:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&display=swap" rel="stylesheet">
 <style>
 :root { color-scheme: light; --ink: #1a1a1a; --soft: #5f6368; --rule: #e2e2e2; --link: #1a5fb4; }
 * { box-sizing: border-box; min-width: 0; }
@@ -46,6 +46,7 @@ sup { font-size: .65em; line-height: 0; }
 .stage img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .stage .wide img { aspect-ratio: 2; }
 figcaption { font-size: 15px; color: var(--soft); text-align: center; padding-top: 4px; }
+.prompt { font-family: "Patrick Hand", "Libertinus Sans", cursive; font-size: 24px; line-height: 1.3; }
 .say { text-align: center; min-height: 1.6em; margin-top: 4px; }
 .strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .strip button { padding: 0; border: 2px solid transparent; background: none; }
@@ -171,7 +172,7 @@ const url = p => (window.IMG && window.IMG[p]) || p;
 
 /* still-image galleries */
 const TASKS = {
-  edit: { dir: "edit", cond: "Trimap", say: t => `“${t}”`, items: [
+  edit: { dir: "edit", cond: "Trimap", prompt: true, say: t => `“${t}”`, items: [
     [0, "Make it appear to be crafted from smooth, polished red ceramic."],
     [22, "Covered in a thick layer of sticky, dripping honeycomb that clings to every curve and edge."],
     [2, "Add a flock of three white seagulls flying in formation."],
@@ -195,7 +196,7 @@ document.querySelectorAll("[data-task]").forEach(host => {
   const T = TASKS[host.dataset.task], at = (i, k) => url(`assets/hl/${T.dir}/${i}_${k}.jpg`);
   const fig = (k, cap, cls = "") => `<figure class="${cls}"><img data-k="${k}" alt="${cap}"><figcaption>${cap}</figcaption></figure>`;
   host.innerHTML = `<div class="stage">${fig("src", "Input")}${fig("cond", T.cond, T.wide ? "wide" : "")}${fig("ours", "Ours")}</div>
-    ${T.say ? '<p class="say" aria-live="polite"></p>' : ""}
+    ${T.say ? `<p class="say${T.prompt ? " prompt" : ""}" aria-live="polite"></p>` : ""}
     <div class="strip">${T.items.map(([i], n) => `<button type="button" data-n="${n}" aria-label="Example ${n + 1}"><img loading="lazy" src="${at(i, "ours")}" alt=""></button>`).join("")}</div>`;
   const show = n => {
     const [i, t] = T.items[n];
