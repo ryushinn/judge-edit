@@ -57,6 +57,7 @@ figcaption { font-size: 15px; color: var(--soft); text-align: center; padding-to
 .ovbtn:hover { background: #f5f5f5; }
 .ovbtn[aria-pressed=true] { background: var(--link); border-color: var(--link); color: #fff; }
 kbd { font: 600 13px "Libertinus Sans", Arial, sans-serif; border: 1px solid currentColor; border-radius: 3px; padding: 0 5px; margin-left: 4px; opacity: .75; }
+#video video { width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--rule); }
 .say { text-align: center; min-height: 1.6em; margin-top: 4px; }
 .strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .strip button { padding: 0; border: 2px solid transparent; background: none; }
@@ -146,6 +147,11 @@ footer { font-size: 13px; color: var(--soft); margin-top: 32px; }
     <p>See the scene from a target camera (green) relative to the source camera (blue).</p>
     <div data-task="view"></div>
   </div>
+</section>
+
+<section id="video">
+  <h2>Video</h2>
+  <video controls playsinline preload="none" poster="assets/video_poster.jpg" src="assets/video.mp4" width="1920" height="1080" aria-label="Overview video, 2 minutes 26 seconds"></video>
 </section>
 
 <section id="abstract"><h2>Abstract</h2><p>Modern image-editing models produce high-quality results from source images and text prompts, but text alone provides limited control over properties like lighting or pose. Adding such controls typically means training on paired source and edited images, which may not exist or may require expensive, task-specific pipelines.</p><p>We propose a general framework for adding new control modalities to pre-trained image editing models without paired data. Our key insight is to replace supervision from ground-truth edits with two complementary objectives: a judge that measures whether a generated edit satisfies the target condition, and a distribution-matching regularizer that preserves the pre-trained model's realism. We build our judges on off-the-shelf models (e.g., a pose estimator) and use their predictions to provide differentiable feedback for fine-tuning the editing model.</p><p>We demonstrate this framework across four distinct control modalities: mask-localized editing, lighting, human pose, and camera viewpoint. On in-the-wild images, our method outperforms task-specific models trained with paired data; applied zero-shot, it performs on par on specialized datasets. A user study confirms that our edits are on par with or preferred over those of task-specific and general-purpose editing baselines.</p></section>
