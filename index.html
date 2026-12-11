@@ -42,11 +42,21 @@ sup { font-size: .65em; line-height: 0; }
 .task { margin-bottom: 48px; }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; }
 .task > p { color: var(--soft); margin: 2px 0 12px; }
-.stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.stage:has(.wide) { align-items: center; }
 .stage img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .stage .wide img { aspect-ratio: 2; }
 figcaption { font-size: 15px; color: var(--soft); text-align: center; padding-top: 4px; }
 .prompt { font-family: "Patrick Hand", "Libertinus Sans", cursive; font-size: 24px; line-height: 1.3; }
+.frame { position: relative; }
+.ov { position: absolute; inset: 0; pointer-events: none; }
+.ov[hidden] { display: none; }
+.ov-edit { mix-blend-mode: multiply; opacity: .72; }
+.ov-pose { mix-blend-mode: screen; filter: brightness(1.5) saturate(1.5); }
+.ovbtn { position: absolute; right: 10px; bottom: 10px; min-height: 32px; padding: 0 12px; border: 1px solid #fff; border-radius: 999px; background: #fff; color: var(--ink); font-size: 15px; }
+.ovbtn:hover { background: #f5f5f5; }
+.ovbtn[aria-pressed=true] { background: var(--link); border-color: var(--link); color: #fff; }
+kbd { font: 600 13px "Libertinus Sans", Arial, sans-serif; border: 1px solid currentColor; border-radius: 3px; padding: 0 5px; margin-left: 4px; opacity: .75; }
 .say { text-align: center; min-height: 1.6em; margin-top: 4px; }
 .strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .strip button { padding: 0; border: 2px solid transparent; background: none; }
@@ -81,6 +91,8 @@ pre { overflow-x: auto; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace;
 footer { font-size: 13px; color: var(--soft); margin-top: 32px; }
 @media (max-width: 600px) {
   body { padding-top: 28px; }
+  .ovbtn { right: 4px; bottom: 4px; padding: 0 10px; font-size: 14px; }
+  kbd { display: none; }
   .relit { grid-template-columns: 1fr 1fr; }
   .relit > figure { display: none; }
   .lights > figure:nth-child(4n+1) { grid-column: auto; }
@@ -172,7 +184,7 @@ const url = p => (window.IMG && window.IMG[p]) || p;
 
 /* still-image galleries */
 const TASKS = {
-  edit: { dir: "edit", cond: "Trimap", prompt: true, say: t => `“${t}”`, items: [
+  edit: { dir: "edit", cond: "Trimap", overlay: "Overlay trimap", prompt: true, say: t => `“${t}”`, items: [
     [0, "Make it appear to be crafted from smooth, polished red ceramic."],
     [22, "Covered in a thick layer of sticky, dripping honeycomb that clings to every curve and edge."],
     [2, "Add a flock of three white seagulls flying in formation."],
@@ -181,7 +193,7 @@ const TASKS = {
     [18, "Add a single fluffy white cloud."],
     [8, "A sunlit tropical beach with golden sand and gentle turquoise waves lapping at the shore."],
     [16, "Add a glowing crescent moon"] ] },
-  pose: { dir: "pose", cond: "Target pose", items: [[28], [8], [6], [22], [4], [18], [12], [0]] },
+  pose: { dir: "pose", cond: "Target pose", overlay: "Overlay target pose", items: [[28], [8], [6], [22], [4], [18], [12], [0]] },
   view: { dir: "view", cond: "Target camera", wide: true, say: t => t, items: [
     [7, "Camera orbits 27° left and 7° up, 13% farther away"],
     [27, "Camera orbits 27° right and 7° down, 13% farther away"],
@@ -194,7 +206,7 @@ const TASKS = {
 };
 document.querySelectorAll("[data-task]").forEach(host => {
   const T = TASKS[host.dataset.task], at = (i, k) => url(`assets/hl/${T.dir}/${i}_${k}.jpg`);
-  const fig = (k, cap, cls = "") => `<figure class="${cls}"><img data-k="${k}" alt="${cap}"><figcaption>${cap}</figcaption></figure>`;
+  const fig = (k, cap, cls = "") => `<figure class="${cls}"><div class="frame"><img data-k="${k}" alt="${cap}">${k === "ours" && T.overlay ? `<img class="ov ov-${T.dir}" data-k="cond" alt="" hidden>` : ""}${k === "cond" && T.overlay ? `<button type="button" class="ovbtn" aria-pressed="false" aria-keyshortcuts="O" title="${T.overlay} on our result (O)">Overlay<kbd>O</kbd></button>` : ""}</div><figcaption>${cap}</figcaption></figure>`;
   host.innerHTML = `<div class="stage">${fig("src", "Input")}${fig("cond", T.cond, T.wide ? "wide" : "")}${fig("ours", "Ours")}</div>
     ${T.say ? `<p class="say${T.prompt ? " prompt" : ""}" aria-live="polite"></p>` : ""}
     <div class="strip">${T.items.map(([i], n) => `<button type="button" data-n="${n}" aria-label="Example ${n + 1}"><img loading="lazy" src="${at(i, "ours")}" alt=""></button>`).join("")}</div>`;
@@ -206,6 +218,18 @@ document.querySelectorAll("[data-task]").forEach(host => {
   };
   host.querySelector(".strip").addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(+b.dataset.n); });
   show(0);
+});
+
+/* condition overlay on our result: one state for Local Edit and Reposing, button or key O */
+let overlay = false;
+function setOverlay(on) {
+  overlay = on;
+  document.querySelectorAll(".ov").forEach(o => { o.hidden = !on; });
+  document.querySelectorAll(".ovbtn").forEach(b => b.setAttribute("aria-pressed", String(on)));
+}
+document.querySelectorAll(".ovbtn").forEach(b => b.addEventListener("click", () => setOverlay(!overlay)));
+document.addEventListener("keydown", e => {
+  if (e.key.toLowerCase() === "o" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setOverlay(!overlay); }
 });
 
 /* relighting: each video stacks the 8 lightings vertically; one canvas per lighting */
